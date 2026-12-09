@@ -1,4 +1,4 @@
-/* HZ Plant v0.1.1 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
+/* HZ Plant v0.2.0 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
 (function () {
   'use strict';
   function $(i) { return document.getElementById(i); }
@@ -6,7 +6,17 @@
   var S = { blocks: [], master: null }, busy = false, mode = 'peta', map, polys = [], labels, tile, pdfLayer;
 
   // ---------- penyimpanan (IndexedDB) ----------
-  var HP = window.HP, db;
+  var HP = window.HP = window.HP || {}, db;
+  HP.$ = $; HP.sheetOpen = false;
+  HP.blok = { importObj: function (o) { return importObj(o); } };
+  HP.busy = function (on, title, msg, pct, onCancel) {
+    var b = $('busy'); b.hidden = !on; if (!on) return;
+    $('busyT').textContent = title || 'Memproses...'; $('busyM').textContent = msg || ''; $('busyBar').style.width = Math.round((pct || 0) * 100) + '%';
+    $('busyX').hidden = !onCancel; $('busyX').onclick = function () { if (onCancel) onCancel(); };
+  };
+  HP.choosePdf = function () {
+    return new Promise(function (res) { var i = $('filePdf'); i.value = ''; i.onchange = function () { res(this.files && this.files[0] || null); }; i.click(); });
+  };
   function idb() { return new Promise(function (res, rej) { var r = indexedDB.open('hzplant', 1); r.onupgradeneeded = function () { r.result.createObjectStore('kv'); }; r.onsuccess = function () { db = r.result; res(); }; r.onerror = function () { rej(r.error); }; }); }
   function kget(k) { return new Promise(function (res) { var q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = function () { res(q.result); }; q.onerror = function () { res(undefined); }; }); }
   function kput(k, v) { return new Promise(function (res, rej) { var t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = function () { rej(t.error); }; }); }
@@ -56,6 +66,11 @@
       if (!b) throw new Error('Tidak ada berkas .hzblok di dalamnya');
       var d; try { d = JSON.parse(new TextDecoder().decode(b)); } catch (e) { throw new Error('Bukan berkas data blok'); }
       if (!d || d.hzblok !== 1 || !Array.isArray(d.blocks)) throw new Error('Bukan berkas data blok HZ Trip');
+      return importObj(d);
+    });
+  }
+  function importObj(d) {
+    return Promise.resolve().then(function () {
       var have = {}, add = 0, upd = 0;
       S.blocks.forEach(function (x) { have[nk(x.name)] = x; });
       d.blocks.forEach(function (x) {
@@ -67,7 +82,7 @@
       });
       if (d.master && d.master.pts && d.master.pts.length >= 3) S.master = { name: d.master.name || 'Master', pts: d.master.pts };
       S.blocks.sort(nat);
-      return saveBlocks().then(function () { drawAll(true); toast(add + ' blok baru' + (upd ? ', ' + upd + ' diperbarui' : '')); });
+      return saveBlocks().then(function () { drawAll(true); toast(add + ' blok baru' + (upd ? ', ' + upd + ' diperbarui' : '')); return true; });
     });
   }
   function importFiles(files) {
@@ -76,8 +91,8 @@
       chain = chain.then(function () { return f.arrayBuffer(); }).then(function (ab) {
         var u8 = new Uint8Array(ab), isPdf = u8[0] === 0x25 && u8[1] === 0x50 && u8[2] === 0x44 && u8[3] === 0x46;
         if (!isPdf) return importHzblok(u8);
-        toast('Memasang peta PDF 0%');
-        return HP.pdf.import(f, function (p) { toast('Memasang peta PDF ' + Math.round(p * 100) + '%'); busy = true; }).then(function () { busy = false; drawAll(true); toast('Peta PDF terpasang'); });
+        toast('Memasang peta PDF 0%'); HP.pdfBusy = true;
+        return HP.pdf.import(f, function (p) { toast('Memasang peta PDF ' + Math.round(p * 100) + '%'); busy = true; }).then(function () { busy = false; HP.pdfBusy = false; return HP.pdfsrc.save(f); }).then(function () { drawAll(true); toast('Peta PDF terpasang'); }, function (e) { HP.pdfBusy = false; busy = false; throw e; });
       }).catch(function (e) { toast('Gagal: ' + (e && e.message || e)); });
     });
     return chain;
@@ -150,7 +165,8 @@
     $('sSat').onclick = function () { setMode('sat'); };
     $('mImp').onclick = function () { drawer(false); $('file').click(); };
     $('file').onchange = function () { var f = this.files; if (f && f.length) importFiles(f).then(function () { $('file').value = ''; }); };
-    $('mClr').onclick = function () { if (!confirm('Hapus semua blok, peta dan data?')) return; S = { blocks: [], master: null }; Promise.all([kdel('blocks'), HP.pdf.remove()]).then(function () { drawer(false); drawAll(false); toast('Data dihapus'); }); };
+    $('mBlk').onclick = function () { drawer(false); HP.blokpdf.start(); };
+    $('mClr').onclick = function () { if (!confirm('Hapus semua blok, peta dan data?')) return; S = { blocks: [], master: null }; Promise.all([kdel('blocks'), HP.pdf.remove(), HP.pdfsrc.clear()]).then(function () { drawer(false); drawAll(false); toast('Data dihapus'); }); };
     var me;
     $('bLoc').onclick = function () {
       map.once('locationfound', function (e) { if (me) map.removeLayer(me); me = L.circleMarker(e.latlng, { radius: 8, color: '#fff', weight: 3, fillColor: '#2563EB', fillOpacity: 1 }).addTo(map); });

@@ -23,17 +23,21 @@
   <h1>HZ Plant</h1>
   <h2>Data</h2>
   <button class="m" id="mImp"><span>Impor blok / peta PDF</span><span>›</span></button>
+  <button class="m" id="mBlk"><span>Buat blok dari PDF</span><span>›</span></button>
   <div id="info" class="note"></div>
   <button class="m" id="mClr"><span>Hapus semua data</span><span>›</span></button>
   <div class="grow"></div>
-  <div class="note ctr">Versi 0.1.1</div>
+  <div class="note ctr">Versi 0.2.0</div>
   <div class="note ctr">app by : Yohanes div2</div>
 </aside>
 <div id="sheet" hidden></div>
+<div id="busy" hidden><div><b id="busyT"></b><div id="busyM" class="note"></div><div class="bar"><i id="busyBar"></i></div><button class="btn sec" id="busyX" hidden>Batal</button></div></div>
 <div id="toast" hidden></div>
+<input type="file" id="filePdf" accept=".pdf,application/pdf" hidden>
 <input type="file" id="file" accept=".hzblok,.zip,.pdf,application/pdf,application/zip,application/octet-stream" multiple hidden>
 <script src="vendor/leaflet.js"></script>
 <script src="js/pdfmap.js"></script>
+<script src="js/blokpdf.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
