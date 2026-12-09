@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>HZ Plant</title>
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="map"></div>
+<div id="top">
+  <button id="bMenu" class="ib" aria-label="Menu">☰</button>
+  <div id="seg"><button id="sPeta" class="on">Peta</button><button id="sSat">Satelit</button></div>
+</div>
+<button id="bLoc" class="fab" aria-label="Lokasi saya" hidden>◎</button>
+<div id="empty" hidden>
+  <b>Belum ada data blok</b>
+  <span>Buka menu ☰ lalu pilih “Impor blok dan peta”.</span>
+</div>
+<div id="scrim" hidden></div>
+<aside id="drawer" hidden>
+  <h1>HZ Plant</h1>
+  <h2>Data</h2>
+  <button class="m" id="mImp"><span>Impor blok dan peta</span><span>›</span></button>
+  <div id="info" class="note"></div>
+  <button class="m" id="mClr"><span>Hapus semua data</span><span>›</span></button>
+  <div class="grow"></div>
+  <div class="note ctr">Versi 0.1.0</div>
+  <div class="note ctr">app by : Yohanes div2</div>
+</aside>
+<div id="sheet" hidden></div>
+<div id="toast" hidden></div>
+<input type="file" id="file" accept=".hzblok,.zip,.pdf,application/pdf,application/zip,application/octet-stream" multiple hidden>
+<script src="vendor/leaflet.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

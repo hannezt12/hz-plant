@@ -1,0 +1,6 @@
+node_modules/
+www/
+android/
+icons_out/
+web/vendor/
+package-lock.json
