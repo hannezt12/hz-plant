@@ -16,6 +16,7 @@
   }
   function put(k, v) { return db().then(function (d) { return new Promise(function (res, rej) { var tx = d.transaction(ST, 'readwrite'); tx.objectStore(ST).put(v, k); tx.oncomplete = res; tx.onerror = function () { rej(tx.error); }; }); }); }
   function get(k) { return db().then(function (d) { return new Promise(function (res) { var q = d.transaction(ST, 'readonly').objectStore(ST).get(k); q.onsuccess = function () { res(q.result || null); }; q.onerror = function () { res(null); }; }); }); }
+  function del(k) { return db().then(function (d) { return new Promise(function (res) { var tx = d.transaction(ST, 'readwrite'); tx.objectStore(ST).delete(k); tx.oncomplete = res; tx.onerror = res; }); }); }
   function clearAll() { return db().then(function (d) { return new Promise(function (res) { var tx = d.transaction(ST, 'readwrite'); tx.objectStore(ST).clear(); tx.oncomplete = res; tx.onerror = res; }); }); }
 
   function loadLib() {
@@ -36,7 +37,7 @@
       rq.onsuccess = function () {
         var c = rq.result; if (!c) return;
         var k = String(c.key);
-        if (k !== 'meta') {
+        if (k !== 'meta' && k !== 'job') {
           var mine = keep === null ? false : (keep ? k.indexOf(keep + '|') === 0 : k.indexOf('t|') === 0);
           if (!mine) c.delete();
         }
@@ -187,7 +188,7 @@
   // ---------- impor ----------
   function importPdf(file, onProg, opt) {
     opt = opt || {};
-    var prog = onProg || function () {}, thr = opt.replace ? 0.8 : 1, gen = 'g' + Date.now().toString(36), old = cur, committed = false;
+    var prog = onProg || function () {}, thr = opt.replace ? 0.95 : 1, gen = opt.gen || ('g' + Date.now().toString(36)), old = cur, committed = false;
     return file.arrayBuffer().then(function (buf) {
       return readGeo(buf).then(function (geos) {
         if (!geos.length) throw new Error('PDF ini tidak memuat koordinat (bukan GeoPDF). Ekspor dari ArcGIS dengan opsi "Sertakan informasi geospasial".');
@@ -211,13 +212,15 @@
               // tingkat kasar dulu (jadi latar), baru yang halus
               for (var lv0 = levels.length - 1; lv0 >= 0; lv0--) { var l0 = levels[lv0]; for (var ty0 = 0; ty0 < l0.rows; ty0++) for (var tx0 = 0; tx0 < l0.cols; tx0++) { jobs.push([lv0, tx0, ty0]); total++; } }
               var cv = document.createElement('canvas'), ctx = cv.getContext('2d'), bytes = 0, done = 0, lastBlob = null;
-              function next(k) {
-                if (k >= jobs.length) return Promise.resolve();
+              var cfgOn = null;
+              function render(k) {
+                if (opt.cancel && opt.cancel.v) { var ce = new Error('Dibatalkan'); ce.cancel = true; throw ce; }
                 var j = jobs[k], lv = j[0], tx = j[1], ty = j[2], l = levels[lv], d = Math.pow(2, lv);
                 var tw = Math.min(TS, l.w - tx * TS), th = Math.min(TS, l.h - ty * TS), sc = s / d;
                 cv.width = tw; cv.height = th; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, tw, th);
                 var vp = page.getViewport({ scale: sc, offsetX: sc * (pv[0] - bx0) - tx * TS, offsetY: sc * (by1 - pv[3]) - ty * TS });
-                return page.render({ canvasContext: ctx, viewport: vp, background: '#ffffff' }).promise.then(function () {
+                var ra = { canvasContext: ctx, viewport: vp, background: '#ffffff' }; if (cfgOn) ra.optionalContentConfigPromise = Promise.resolve(cfgOn);
+                return page.render(ra).promise.then(function () {
                   return new Promise(function (res, rej) { cv.toBlob(function (b) { b ? res(b) : rej(new Error('Gagal membuat gambar')); }, 'image/png'); });
                 }).then(function (b) {
                   if (b.size <= 700000) return b;
@@ -228,29 +231,44 @@
                   return put(gen + '|t|' + lv + '|' + tx + '|' + ty, blob);
                 }).then(function () {
                   done++; prog(done / total * 0.95);
+                  if (done % 12 === 0) put('job', { gen: gen, name: file.name || 'peta.pdf', hidden: opt.hidden || [], replace: !!opt.replace, total: total, done: done, at: Date.now() });
                   var p = k === 0 ? inkGrid(lastBlob).then(function (G) { var mask = cropMask(G); mk = mask ? { mask: mask, w: G.gw, h: G.gh } : null; }) : Promise.resolve();
                   p = p.then(function () { if (!committed && done / total >= thr && done < total) return commit(true); });
                   return p.then(function () { return new Promise(function (r) { setTimeout(r, opt.replace ? 25 : 0); }); });
                 }).then(function () { return next(k + 1); });
               }
+              function next(k) {
+                if (k >= jobs.length) return Promise.resolve();
+                if (!opt.skip) return render(k);
+                var j = jobs[k];
+                return get(gen + '|t|' + j[0] + '|' + j[1] + '|' + j[2]).then(function (ex) {
+                  if (!ex) return render(k);
+                  if (opt.cancel && opt.cancel.v) { var ce = new Error('Dibatalkan'); ce.cancel = true; throw ce; }
+                  done++; if (j[0] === levels.length - 1) lastBlob = ex;
+                  var p = k === 0 ? inkGrid(ex).then(function (G) { var mask = cropMask(G); mk = mask ? { mask: mask, w: G.gw, h: G.gh } : null; }) : Promise.resolve();
+                  return p.then(function () { prog(done / total * 0.95); if (!committed && done / total >= thr && done < total) return commit(true); }).then(function () { return next(k + 1); });
+                });
+              }
               var mk = null;
-              function metaNow(partial) { return { name: file.name || 'peta.pdf', gen: gen, W: W, H: H, levels: levels, aff: af, bytes: bytes, at: Date.now(), partial: !!partial, crop: mk }; }
+              function metaNow(partial) { return { name: file.name || 'peta.pdf', gen: gen, W: W, H: H, levels: levels, aff: af, bytes: bytes, at: Date.now(), partial: !!partial, crop: mk, hidden: opt.hidden || [], pct: partial ? done / total : 1 }; }
               // pindah ke peta baru (cache lama dihapus setelah peta baru siap)
               function commit(partial) {
                 var meta = metaNow(partial);
                 return put('meta', meta).then(function () { committed = true; cur = meta; return sweepKeys(gen); }).then(function () { if (opt.onCommit) opt.onCommit(meta); });
               }
               // tile kasar (satu keping) dibuat dulu, dari situ batas isi peta dihitung
-              return next(0).then(function () {
-                return commit(false).then(function () { prog(1); return cur; });
+              var cfgP = (opt.hidden && opt.hidden.length) ? doc.getOptionalContentConfig().then(function (c) { var gr = c.getGroups(); Object.keys(gr).forEach(function (id) { if (opt.hidden.indexOf(String(gr[id].name || id)) >= 0) c.setVisibility(id, false); }); return c; }).catch(function () { return null; }) : Promise.resolve(null);
+              return cfgP.then(function (c) { cfgOn = c; return put('job', { gen: gen, name: file.name || 'peta.pdf', hidden: opt.hidden || [], replace: !!opt.replace, total: total, done: 0, at: Date.now() }); }).then(function () { return next(0); }).then(function () {
+                return commit(false).then(function () { return del('job'); }).then(function () { prog(1); return cur; });
               });
             });
           }).then(function (m) { return m; });
         });
       });
     }).catch(function (e) {
-      // gagal: peta lama (kalau sudah pindah ke yang baru, yang baru) tetap utuh, sisa tile generasi ini dibuang
-      return sweepKeys(committed ? gen : (old ? (old.gen || '') : null)).then(function () { throw e; });
+      // dibatalkan: sisa tile generasi ini dibuang. Galat lain / aplikasi tertutup: potongan disimpan supaya bisa dilanjutkan.
+      if (e && e.cancel) return sweepKeys(committed ? gen : (old ? (old.gen || '') : null)).then(function () { return del('job'); }).then(function () { throw e; });
+      throw e;
     });
   }
 
@@ -371,6 +389,9 @@
     ready: get('meta').then(function (m) { cur = m; return m; }).catch(function () { cur = null; return null; }),
     has: function () { return !!cur; },
     info: function () { return cur; },
+    run: function (f, onProg, opt) { return importPdf(f, onProg, opt || {}); },
+    job: function () { return get('job'); },
+    dropJob: function () { return db().then(function () { return sweepKeys(cur ? (cur.gen || '') : null); }).then(function () { return del('job'); }); },
     import: function (f, onProg) { return importPdf(f, onProg, { replace: false }); },
     replace: function (f, onProg, onCommit) { return importPdf(f, onProg, { replace: true, onCommit: onCommit }); },
     remove: function () { cur = null; return clearAll(); },

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var HP = window.HP = window.HP || {}, MINZ = 13, LABZ = 15, TOL = 1;
-  var map, cv, ctx, raf = 0, items = [], opt = { outline: false, labels: true }, onTap = null;
+  var map, cv, ctx, raf = 0, hl = null, hlT = 0, items = [], opt = { outline: false, labels: true }, onTap = null;
 
   function simplify(pts, tolM) { // Douglas-Peucker dalam meter
     var n = pts.length; if (n <= 4) return pts;
@@ -48,6 +48,7 @@
     var z = map.getZoom(); if (z < MINZ || !items.length) return;
     var nw = map.containerPointToLatLng([0, 0]), se = map.containerPointToLatLng([w, h]), vn = nw.lat, vs = se.lat, vw = nw.lng, ve = se.lng, vis = [], i, k;
     for (i = 0; i < items.length; i++) { var bb = items[i].bb; if (bb[2] < vs || bb[0] > vn || bb[3] < vw || bb[1] > ve) continue; vis.push(items[i]); }
+    if (hl) { var hp = hl.p, hs = map.latLngToContainerPoint([hp[0], hp[1]]), kq; ctx.beginPath(); ctx.moveTo(hs.x, hs.y); for (kq = 2; kq < hp.length; kq += 2) { hs = map.latLngToContainerPoint([hp[kq], hp[kq + 1]]); ctx.lineTo(hs.x, hs.y); } ctx.closePath(); ctx.lineJoin = 'round'; ctx.strokeStyle = '#000'; ctx.lineWidth = 6; ctx.stroke(); ctx.strokeStyle = '#F5C518'; ctx.lineWidth = 3.5; ctx.stroke(); }
     if (opt.outline) {
       ctx.beginPath();
       vis.forEach(function (it) { var p = it.p, s0 = map.latLngToContainerPoint([p[0], p[1]]), kk; ctx.moveTo(s0.x, s0.y); for (kk = 2; kk < p.length; kk += 2) { s0 = map.latLngToContainerPoint([p[kk], p[kk + 1]]); ctx.lineTo(s0.x, s0.y); } ctx.closePath(); });
@@ -78,6 +79,7 @@
       m.on('click', function (e) { var b = find(e.latlng.lat, e.latlng.lng); if (b && onTap) onTap(b); });
     },
     set: function (blocks) { prep(blocks); schedule(); },
+    flash: function (blk) { var it = null; for (var i = 0; i < items.length; i++) if (items[i].b === blk) { it = items[i]; break; } if (!it) return; hl = it; clearTimeout(hlT); hlT = setTimeout(function () { hl = null; schedule(); }, 8000); map.fitBounds([[it.bb[0], it.bb[1]], [it.bb[2], it.bb[3]]], { padding: [60, 60], maxZoom: 19 }); schedule(); },
     options: function (o) { opt.outline = !!o.outline; opt.labels = o.labels !== false; opt.light = !!o.light; schedule(); }
   };
 })();

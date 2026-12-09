@@ -101,7 +101,7 @@ jobs:
         run: |
           DEST=android/app/src/main/java/com/hz/plant
           mkdir -p "$DEST"
-          cp native/MainActivity.java "$DEST/MainActivity.java"
+          cp native/*.java "$DEST/"
 
       - name: Ganti ikon aplikasi
         run: |

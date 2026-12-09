@@ -17,6 +17,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(PlantPlugin.class);
         super.onCreate(savedInstanceState);
         lockTextZoom();
         bars();
