@@ -1,0 +1,83 @@
+/* HZ Plant - semua blok digambar di SATU kanvas (cara My Trip): hanya blok yang masuk layar, garis disederhanakan, nomor dengan penyaring tumpang tindih. */
+(function () {
+  'use strict';
+  var HP = window.HP = window.HP || {}, MINZ = 13, LABZ = 15, TOL = 1;
+  var map, cv, ctx, raf = 0, items = [], opt = { outline: false, labels: true }, onTap = null;
+
+  function simplify(pts, tolM) { // Douglas-Peucker dalam meter
+    var n = pts.length; if (n <= 4) return pts;
+    var la0 = pts[0][0], kx = 111320 * Math.cos(la0 * Math.PI / 180), ky = 110540, xy = pts.map(function (p) { return [(p[1] - pts[0][1]) * kx, (p[0] - la0) * ky]; });
+    var keep = new Uint8Array(n), far = 0, md = -1, i;
+    for (i = 1; i < n; i++) { var d0 = xy[i][0] * xy[i][0] + xy[i][1] * xy[i][1]; if (d0 > md) { md = d0; far = i; } }
+    keep[0] = 1; keep[far] = 1;
+    function seg(a, b) {
+      var st = [[a, b]];
+      while (st.length) {
+        var s = st.pop(), lo = s[0], hi = s[1], A = xy[lo], B = xy[hi % n], dx = B[0] - A[0], dy = B[1] - A[1], L2 = dx * dx + dy * dy, bi = -1, bd = tolM, j;
+        for (j = lo + 1; j < hi; j++) {
+          var P = xy[j], d;
+          if (L2 === 0) d = Math.hypot(P[0] - A[0], P[1] - A[1]);
+          else { var t = Math.max(0, Math.min(1, ((P[0] - A[0]) * dx + (P[1] - A[1]) * dy) / L2)); d = Math.hypot(P[0] - (A[0] + t * dx), P[1] - (A[1] + t * dy)); }
+          if (d > bd) { bd = d; bi = j; }
+        }
+        if (bi >= 0) { keep[bi] = 1; st.push([lo, bi], [bi, hi]); }
+      }
+    }
+    seg(0, far); seg(far, n);
+    var out = []; for (i = 0; i < n; i++) if (keep[i]) out.push(pts[i]);
+    return out.length >= 3 ? out : pts.slice(0, 3);
+  }
+  function inPoly(lat, lng, p) {
+    var c = false, n = p.length, i, j = n - 2;
+    for (i = 0; i < n; i += 2) { var yi = p[i], xi = p[i + 1], yj = p[j], xj = p[j + 1]; if ((yi > lat) !== (yj > lat) && lng < (xj - xi) * (lat - yi) / (yj - yi) + xi) c = !c; j = i; }
+    return c;
+  }
+  function prep(blocks) {
+    items = blocks.map(function (b) {
+      var s = simplify(b.pts, TOL), p = [], s0 = 90, w = 180, n = -90, e = -180, ca = 0, cb = 0;
+      s.forEach(function (q) { p.push(q[0], q[1]); if (q[0] < s0) s0 = q[0]; if (q[0] > n) n = q[0]; if (q[1] < w) w = q[1]; if (q[1] > e) e = q[1]; ca += q[0]; cb += q[1]; });
+      return { b: b, p: p, bb: [s0, w, n, e], c: [ca / s.length, cb / s.length] };
+    });
+  }
+  function schedule() { if (!cv || raf) return; raf = requestAnimationFrame(function () { raf = 0; draw(); }); }
+  function draw() {
+    if (!cv || !map) return;
+    var sz = map.getSize(), w = sz.x, h = sz.y, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (cv.__w !== w || cv.__h !== h || cv.__d !== dpr) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = w + 'px'; cv.style.height = h + 'px'; cv.__w = w; cv.__h = h; cv.__d = dpr; }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+    var z = map.getZoom(); if (z < MINZ || !items.length) return;
+    var nw = map.containerPointToLatLng([0, 0]), se = map.containerPointToLatLng([w, h]), vn = nw.lat, vs = se.lat, vw = nw.lng, ve = se.lng, vis = [], i, k;
+    for (i = 0; i < items.length; i++) { var bb = items[i].bb; if (bb[2] < vs || bb[0] > vn || bb[3] < vw || bb[1] > ve) continue; vis.push(items[i]); }
+    if (opt.outline) {
+      ctx.beginPath();
+      vis.forEach(function (it) { var p = it.p, s0 = map.latLngToContainerPoint([p[0], p[1]]), kk; ctx.moveTo(s0.x, s0.y); for (kk = 2; kk < p.length; kk += 2) { s0 = map.latLngToContainerPoint([p[kk], p[kk + 1]]); ctx.lineTo(s0.x, s0.y); } ctx.closePath(); });
+      ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(55,65,81,.9)'; ctx.lineWidth = 1; ctx.stroke();
+    }
+    if (!opt.labels || z < LABZ) return;
+    var fs = z >= 19 ? 14 : (z >= 18 ? 13 : 12), rects = [];
+    ctx.font = '700 ' + fs + 'px Roboto, Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+    ctx.strokeStyle = opt.light ? 'rgba(255,255,255,.95)' : 'rgba(0,0,0,.85)'; ctx.fillStyle = opt.light ? '#111827' : '#fff';
+    for (i = 0; i < vis.length; i++) {
+      var v = vis[i], c = map.latLngToContainerPoint(v.c);
+      if (c.x < 0 || c.y < 0 || c.x > w || c.y > h) continue;
+      var tw = ctx.measureText(v.b.name).width + 4, x0 = c.x - tw / 2, y0 = c.y - fs / 2 - 1, hit = false;
+      for (k = 0; k < rects.length; k++) { var r = rects[k]; if (x0 < r[0] + r[2] && x0 + tw > r[0] && y0 < r[1] + r[3] && y0 + fs + 2 > r[1]) { hit = true; break; } }
+      if (hit) continue;
+      rects.push([x0, y0, tw, fs + 2]); ctx.strokeText(v.b.name, c.x, c.y); ctx.fillText(v.b.name, c.x, c.y);
+    }
+  }
+  function find(lat, lng) { for (var i = 0; i < items.length; i++) { var bb = items[i].bb; if (lat < bb[0] || lat > bb[2] || lng < bb[1] || lng > bb[3]) continue; if (inPoly(lat, lng, items[i].p)) return items[i].b; } return null; }
+
+  HP.blokmap = {
+    attach: function (m, tap) {
+      map = m; onTap = tap; cv = document.createElement('canvas'); cv.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;z-index:450'; ctx = cv.getContext('2d');
+      m.getContainer().appendChild(cv);
+      m.on('move', schedule); m.on('moveend', schedule); m.on('resize', schedule);
+      m.on('zoomend', function () { cv.style.visibility = 'visible'; schedule(); });
+      m.on('zoomstart', function () { cv.style.visibility = 'hidden'; });
+      m.on('click', function (e) { var b = find(e.latlng.lat, e.latlng.lng); if (b && onTap) onTap(b); });
+    },
+    set: function (blocks) { prep(blocks); schedule(); },
+    options: function (o) { opt.outline = !!o.outline; opt.labels = o.labels !== false; opt.light = !!o.light; schedule(); }
+  };
+})();

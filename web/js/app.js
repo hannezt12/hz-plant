@@ -1,9 +1,9 @@
-/* HZ Plant v0.3.0 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
+/* HZ Plant v0.4.0 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
 (function () {
   'use strict';
   function $(i) { return document.getElementById(i); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  var S = { blocks: [], master: null }, busy = false, mode = 'peta', map, polys = [], labels, tile, pdfLayer;
+  var S = { blocks: [], master: null }, busy = false, mode = 'peta', map, tile, pdfLayer;
 
   // ---------- penyimpanan (IndexedDB) ----------
   var HP = window.HP = window.HP || {}, db;
@@ -99,38 +99,22 @@
   }
 
   // ---------- peta ----------
-  function styleFor() {
-    return mode === 'sat' ? { color: '#FDE047', weight: 1.5, fillColor: '#FDE047', fillOpacity: 0.04 } : (HP.pdf.has() ? { color: '#000000', weight: 0, opacity: 0, fillColor: '#FFFFFF', fillOpacity: 0.001 } : { color: '#374151', weight: 1, fillColor: '#FFFFFF', fillOpacity: 0.001 });
-  }
   function drawAll(fit) {
-    polys.forEach(function (p) { map.removeLayer(p); }); polys = [];
+    HP.blokmap.set(S.blocks);
     if (pdfLayer) { map.removeLayer(pdfLayer); pdfLayer = null; }
     var hasPdf = HP.pdf.has(), has = S.blocks.length > 0;
     $('empty').hidden = has || hasPdf; $('bot').hidden = mode !== 'sat'; document.body.className = mode === 'sat' ? 'sat' : '';
     $('info').textContent = S.blocks.length + ' blok' + (hasPdf ? ' · peta PDF terpasang' : ' · belum ada peta PDF');
-    if (mode === 'sat') { if (!tile) tile = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 22, maxNativeZoom: 19 }); tile.addTo(map); }
+    if (mode === 'sat') { if (!tile) tile = HP.satLayer(); tile.addTo(map); }
     else { if (tile) map.removeLayer(tile); }
     $('map').className = mode === 'sat' ? 'sat' : '';
     var bnd = null;
     if (mode === 'peta' && hasPdf) { bnd = HP.pdf.bounds(); pdfLayer = HP.pdf.layer().addTo(map); }
-    var st = styleFor();
-    S.blocks.forEach(function (b) {
-      var p = L.polygon(b.pts, st).addTo(map); p._b = b; p.on('click', function () { openSheet(b); }); polys.push(p);
-      if (!b.c) b.c = centroid(b.pts);
-    });
+    // Satelit: hanya nomor blok (garis tidak digambar). Peta + PDF: PDF sudah memuat garis dan nomor. Peta tanpa PDF: garis + nomor.
+    HP.blokmap.options({ outline: mode === 'peta' && !hasPdf, labels: !(mode === 'peta' && hasPdf), light: mode === 'peta' });
     if (fit && (has || bnd)) {
       if (bnd) map.fitBounds(bnd, { animate: false });
       else if (has) map.fitBounds(bbox([].concat.apply([], S.blocks.map(function (b) { return b.pts; }))), { animate: false, padding: [30, 30] });
-    }
-    drawLabels();
-  }
-  function drawLabels() {
-    labels.clearLayers();
-    if (!S.blocks.length || (mode === 'peta' && HP.pdf.has())) return; // PDF sudah memuat garis dan nomor blok sendiri
-    var bd = map.getBounds().pad(0.05), n = 0;
-    for (var i = 0; i < S.blocks.length && n < 350; i++) {
-      var b = S.blocks[i]; if (!b.c || !bd.contains(b.c)) continue;
-      L.marker(b.c, { interactive: false, icon: L.divIcon({ className: 'lb', html: '<span>' + esc(b.name) + '</span>', iconSize: [0, 0] }) }).addTo(labels); n++;
     }
   }
   function setMode(m) {
@@ -156,9 +140,8 @@
   window.hzBack = function () { if (!$('drawer').hidden) { drawer(false); return true; } if (!$('sheet').hidden) { closeSheet(); return true; } return false; };
 
   function init() {
-    map = L.map('map', { zoomControl: false, attributionControl: false, zoomSnap: 0.25, preferCanvas: true, maxZoom: 22, minZoom: 2 }).setView([-4.8, 105.2], 14);
-    labels = L.layerGroup().addTo(map);
-    map.on('moveend', drawLabels);
+    map = L.map('map', { zoomControl: false, attributionControl: false, zoomSnap: 0.5, preferCanvas: true, maxZoom: 21, minZoom: 2 }).setView([-4.8, 105.2], 14);
+    HP.blokmap.attach(map, openSheet);
     $('bMenu').onclick = function () { drawer(true); };
     $('scrim').onclick = function () { drawer(false); };
     $('bMode').onclick = function () { setMode(mode === 'sat' ? 'peta' : 'sat'); };
