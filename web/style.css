@@ -37,11 +37,11 @@ h2{margin:0;padding:12px 0 2px;font-size:12px;color:#4B5563}
 .cfm .row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
 .cfm .btn.pri{background:#111827;color:#fff}.cfm .btn:not(.pri){background:#fff;color:#111827;border:1px solid #111827}
 .cfm p{margin:0;font-size:14px;color:#374151}.muted{font-size:13px;color:#4B5563}
-.bpf .lyl{max-height:30vh;overflow-y:auto;border:1px solid #D1D5DB;border-radius:10px}
+.bpf .lyl{max-height:20vh;overflow-y:auto;border:1px solid #D1D5DB;border-radius:10px}
 .bpf .lyl label{display:flex;flex-direction:row;gap:8px;align-items:flex-start;padding:8px 10px;font-size:15px;color:#111827;border-bottom:1px solid #E5E7EB}
 .bpf .lyl label:last-child{border-bottom:0}.bpf .lyl input{width:22px;height:22px;flex:none}
 .bpf .lyl small{color:#4B5563;display:block}
-.bpf .lyp{display:block;max-width:100%;margin:0 auto;background:#fff;border:1px solid #D1D5DB;border-radius:8px}
+.bpf .lyv{height:38vh;overflow:auto;border:1px solid #D1D5DB;border-radius:8px;background:#E5E7EB;touch-action:pan-x pan-y}.bpf .lyp{display:block;background:#fff;max-width:none}.zrow{display:flex;align-items:center;gap:8px}.zrow .btn{height:40px;min-width:56px;padding:0 12px;border-radius:20px;font-size:16px}
 .bpf .rvs{font-size:15px;line-height:1.6}
 
 .mode{height:44px;min-width:130px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 16px;border:0;border-radius:22px;background:#111827;color:#fff;font-size:15px;font-weight:600;font-family:inherit;box-shadow:0 1px 4px rgba(0,0,0,.35)}

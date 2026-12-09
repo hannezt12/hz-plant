@@ -1,4 +1,4 @@
-/* HZ Plant v0.5.0 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
+/* HZ Plant v0.5.1 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
 (function () {
   'use strict';
   function $(i) { return document.getElementById(i); }
@@ -115,9 +115,11 @@
     // Peta: PDF paling kecil seukuran layar, geser dibatasi margin 10%
     if (bnd) {
       var mz = map.getBoundsZoom(bnd, false);
-      map.setMinZoom(mz); map.setMaxBounds(bnd.pad(0.1)); map.options.maxBoundsViscosity = 1.0;
+      map.setMinZoom(mz);
+      if (has && HP.batas.on(map, S.blocks)) map.setMaxBounds(null);
+      else { map.setMaxBounds(bnd.pad(0.2)); map.options.maxBoundsViscosity = 1.0; }
       if (map.getZoom() < mz) map.setZoom(mz, { animate: false });
-    } else { map.setMinZoom(2); map.setMaxBounds(null); }
+    } else { HP.batas.off(); map.setMinZoom(2); map.setMaxBounds(null); }
     if (fit && (has || bnd)) {
       if (bnd) map.fitBounds(bnd, { animate: false });
       else if (has) map.fitBounds(bbox([].concat.apply([], S.blocks.map(function (b) { return b.pts; }))), { animate: false, padding: [30, 30] });
@@ -156,7 +158,7 @@
 
   function init() {
     map = L.map('map', { zoomControl: false, attributionControl: false, zoomSnap: 0.5, preferCanvas: true, maxZoom: 21, minZoom: 2 }).setView([-4.8, 105.2], 14);
-    HP.blokmap.attach(map, openSheet);
+    HP.map = map; HP.blokmap.attach(map, openSheet);
     HP.afterPdf = function (partial) { var first = !pdfLayer; drawAll(first); if (!partial) accInfo(); };
     $('bMenu').onclick = function () { drawer(true); };
     $('scrim').onclick = function () { drawer(false); };
