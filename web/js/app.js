@@ -1,12 +1,12 @@
-/* HZ Plant v0.1.0 - tahap 1: impor blok (.hzblok) + peta PDF, mode Peta dan Satelit */
+/* HZ Plant v0.1.1 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
 (function () {
   'use strict';
   function $(i) { return document.getElementById(i); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  var S = { blocks: [], master: null, pdf: null }, mode = 'peta', map, polys = [], labels, tile, pdfLayer, pdfUrl;
+  var S = { blocks: [], master: null }, busy = false, mode = 'peta', map, polys = [], labels, tile, pdfLayer;
 
   // ---------- penyimpanan (IndexedDB) ----------
-  var db;
+  var HP = window.HP, db;
   function idb() { return new Promise(function (res, rej) { var r = indexedDB.open('hzplant', 1); r.onupgradeneeded = function () { r.result.createObjectStore('kv'); }; r.onsuccess = function () { db = r.result; res(); }; r.onerror = function () { rej(r.error); }; }); }
   function kget(k) { return new Promise(function (res) { var q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = function () { res(q.result); }; q.onerror = function () { res(undefined); }; }); }
   function kput(k, v) { return new Promise(function (res, rej) { var t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = function () { rej(t.error); }; }); }
@@ -70,74 +70,42 @@
       return saveBlocks().then(function () { drawAll(true); toast(add + ' blok baru' + (upd ? ', ' + upd + ' diperbarui' : '')); });
     });
   }
-  function loadPdfJs() {
-    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
-    return new Promise(function (res, rej) {
-      var s = document.createElement('script'); s.src = 'vendor/pdf.min.js';
-      s.onload = function () { window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js'; res(window.pdfjsLib); };
-      s.onerror = function () { rej(new Error('Pustaka PDF tidak ditemukan')); };
-      document.head.appendChild(s);
-    });
-  }
-  function importPdf(u8) {
-    toast('Memproses PDF...');
-    return loadPdfJs().then(function (lib) { return lib.getDocument({ data: u8 }).promise; }).then(function (doc) { return doc.getPage(1); }).then(function (pg) {
-      var v1 = pg.getViewport({ scale: 1 }), sc = Math.min(4, 3600 / Math.max(v1.width, v1.height)), v = pg.getViewport({ scale: sc });
-      var c = document.createElement('canvas'); c.width = Math.round(v.width); c.height = Math.round(v.height);
-      var ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-      return pg.render({ canvasContext: ctx, viewport: v }).promise.then(function () {
-        return new Promise(function (res) { c.toBlob(res, 'image/jpeg', 0.88); });
-      }).then(function (blob) {
-        S.pdf = { blob: blob, w: c.width, h: c.height };
-        return kput('pdf', S.pdf);
-      });
-    }).then(function () { drawAll(true); toast('Peta PDF dimuat'); });
-  }
   function importFiles(files) {
     var chain = Promise.resolve();
     Array.prototype.forEach.call(files, function (f) {
       chain = chain.then(function () { return f.arrayBuffer(); }).then(function (ab) {
         var u8 = new Uint8Array(ab), isPdf = u8[0] === 0x25 && u8[1] === 0x50 && u8[2] === 0x44 && u8[3] === 0x46;
-        return isPdf ? importPdf(u8) : importHzblok(u8);
+        if (!isPdf) return importHzblok(u8);
+        toast('Memasang peta PDF 0%');
+        return HP.pdf.import(f, function (p) { toast('Memasang peta PDF ' + Math.round(p * 100) + '%'); busy = true; }).then(function () { busy = false; drawAll(true); toast('Peta PDF terpasang'); });
       }).catch(function (e) { toast('Gagal: ' + (e && e.message || e)); });
     });
     return chain;
   }
 
   // ---------- peta ----------
-  function pdfBounds() {
-    var pts = S.master ? S.master.pts : [].concat.apply([], S.blocks.map(function (b) { return b.pts; }));
-    if (!pts.length) return null;
-    var bb = bbox(pts), la = (bb[0][0] + bb[1][0]) / 2, kx = Math.cos(la * Math.PI / 180);
-    var wm = (bb[1][1] - bb[0][1]) * kx, hm = bb[1][0] - bb[0][0], pa = S.pdf ? S.pdf.w / S.pdf.h : wm / hm;
-    var cw = wm, ch = hm; // cakup bbox dengan rasio PDF
-    if (cw / ch < pa) cw = ch * pa; else ch = cw / pa;
-    var cx = (bb[0][1] + bb[1][1]) / 2, cy = la;
-    return [[cy - ch / 2, cx - cw / kx / 2], [cy + ch / 2, cx + cw / kx / 2]];
-  }
   function styleFor() {
     return mode === 'sat' ? { color: '#FDE047', weight: 1.5, fillColor: '#FDE047', fillOpacity: 0.04 } : { color: '#374151', weight: 1, fillColor: '#FFFFFF', fillOpacity: 0.0 };
   }
   function drawAll(fit) {
     polys.forEach(function (p) { map.removeLayer(p); }); polys = [];
     if (pdfLayer) { map.removeLayer(pdfLayer); pdfLayer = null; }
-    if (pdfUrl) { URL.revokeObjectURL(pdfUrl); pdfUrl = null; }
-    var has = S.blocks.length > 0;
-    $('empty').hidden = has; $('bLoc').hidden = mode !== 'sat';
-    $('info').textContent = S.blocks.length + ' blok' + (S.pdf ? ' · peta PDF dimuat' : ' · belum ada peta PDF');
+    var hasPdf = HP.pdf.has(), has = S.blocks.length > 0;
+    $('empty').hidden = has || hasPdf; $('bLoc').hidden = mode !== 'sat';
+    $('info').textContent = S.blocks.length + ' blok' + (hasPdf ? ' · peta PDF terpasang' : ' · belum ada peta PDF');
     if (mode === 'sat') { if (!tile) tile = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 22, maxNativeZoom: 19 }); tile.addTo(map); }
     else { if (tile) map.removeLayer(tile); }
     $('map').className = mode === 'sat' ? 'sat' : '';
     var bnd = null;
-    if (mode === 'peta' && S.pdf) { bnd = pdfBounds(); pdfUrl = URL.createObjectURL(S.pdf.blob); pdfLayer = L.imageOverlay(pdfUrl, bnd).addTo(map); }
+    if (mode === 'peta' && hasPdf) { bnd = HP.pdf.bounds(); pdfLayer = HP.pdf.layer().addTo(map); }
     var st = styleFor();
     S.blocks.forEach(function (b) {
       var p = L.polygon(b.pts, st).addTo(map); p._b = b; p.on('click', function () { openSheet(b); }); polys.push(p);
       if (!b.c) b.c = centroid(b.pts);
     });
-    if (fit && has) {
+    if (fit && (has || bnd)) {
       if (bnd) map.fitBounds(bnd, { animate: false });
-      else map.fitBounds(bbox([].concat.apply([], S.blocks.map(function (b) { return b.pts; }))), { animate: false, padding: [30, 30] });
+      else if (has) map.fitBounds(bbox([].concat.apply([], S.blocks.map(function (b) { return b.pts; }))), { animate: false, padding: [30, 30] });
     }
     drawLabels();
   }
@@ -182,16 +150,15 @@
     $('sSat').onclick = function () { setMode('sat'); };
     $('mImp').onclick = function () { drawer(false); $('file').click(); };
     $('file').onchange = function () { var f = this.files; if (f && f.length) importFiles(f).then(function () { $('file').value = ''; }); };
-    $('mClr').onclick = function () { if (!confirm('Hapus semua blok, peta dan data?')) return; S = { blocks: [], master: null, pdf: null }; Promise.all([kdel('blocks'), kdel('pdf')]).then(function () { drawer(false); drawAll(false); toast('Data dihapus'); }); };
+    $('mClr').onclick = function () { if (!confirm('Hapus semua blok, peta dan data?')) return; S = { blocks: [], master: null }; Promise.all([kdel('blocks'), HP.pdf.remove()]).then(function () { drawer(false); drawAll(false); toast('Data dihapus'); }); };
     var me;
     $('bLoc').onclick = function () {
       map.once('locationfound', function (e) { if (me) map.removeLayer(me); me = L.circleMarker(e.latlng, { radius: 8, color: '#fff', weight: 3, fillColor: '#2563EB', fillOpacity: 1 }).addTo(map); });
       map.once('locationerror', function () { toast('Lokasi tidak tersedia'); });
       map.locate({ setView: true, maxZoom: 18 });
     };
-    idb().then(function () { return Promise.all([kget('blocks'), kget('pdf')]); }).then(function (r) {
+    idb().then(function () { return Promise.all([kget('blocks'), HP.pdf.ready]); }).then(function (r) {
       if (r[0]) { S.blocks = r[0].blocks || []; S.master = r[0].master || null; }
-      if (r[1]) S.pdf = r[1];
       drawAll(true);
     }).catch(function (e) { toast('Gagal memuat data: ' + (e && e.message || e)); });
   }
