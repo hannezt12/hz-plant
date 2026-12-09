@@ -11,9 +11,12 @@
 <div id="map"></div>
 <div id="top">
   <button id="bMenu" class="ib" aria-label="Menu">☰</button>
-  <div id="seg"><button id="sPeta" class="on">Peta</button><button id="sSat">Satelit</button></div>
+  <button id="bMode" class="mode" aria-label="Ganti mode peta"><span id="mLbl">Peta</span><span aria-hidden="true">⇄</span></button>
 </div>
-<button id="bLoc" class="fab" aria-label="Lokasi saya" hidden>◎</button>
+<div id="bot" hidden>
+  <button id="bLoc" class="ib" aria-label="Lokasi saya">◎</button>
+  <span id="botT">Satelit</span>
+</div>
 <div id="empty" hidden>
   <b>Belum ada data blok</b>
   <span>Buka menu ☰ lalu pilih “Impor blok / peta PDF”.</span>
@@ -27,7 +30,7 @@
   <div id="info" class="note"></div>
   <button class="m" id="mClr"><span>Hapus semua data</span><span>›</span></button>
   <div class="grow"></div>
-  <div class="note ctr">Versi 0.2.0</div>
+  <div class="note ctr">Versi 0.3.0</div>
   <div class="note ctr">app by : Yohanes div2</div>
 </aside>
 <div id="sheet" hidden></div>

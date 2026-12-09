@@ -1,4 +1,4 @@
-/* HZ Plant v0.2.0 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
+/* HZ Plant v0.3.0 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
 (function () {
   'use strict';
   function $(i) { return document.getElementById(i); }
@@ -100,13 +100,13 @@
 
   // ---------- peta ----------
   function styleFor() {
-    return mode === 'sat' ? { color: '#FDE047', weight: 1.5, fillColor: '#FDE047', fillOpacity: 0.04 } : { color: '#374151', weight: 1, fillColor: '#FFFFFF', fillOpacity: 0.0 };
+    return mode === 'sat' ? { color: '#FDE047', weight: 1.5, fillColor: '#FDE047', fillOpacity: 0.04 } : (HP.pdf.has() ? { color: '#000000', weight: 0, opacity: 0, fillColor: '#FFFFFF', fillOpacity: 0.001 } : { color: '#374151', weight: 1, fillColor: '#FFFFFF', fillOpacity: 0.001 });
   }
   function drawAll(fit) {
     polys.forEach(function (p) { map.removeLayer(p); }); polys = [];
     if (pdfLayer) { map.removeLayer(pdfLayer); pdfLayer = null; }
     var hasPdf = HP.pdf.has(), has = S.blocks.length > 0;
-    $('empty').hidden = has || hasPdf; $('bLoc').hidden = mode !== 'sat';
+    $('empty').hidden = has || hasPdf; $('bot').hidden = mode !== 'sat'; document.body.className = mode === 'sat' ? 'sat' : '';
     $('info').textContent = S.blocks.length + ' blok' + (hasPdf ? ' · peta PDF terpasang' : ' · belum ada peta PDF');
     if (mode === 'sat') { if (!tile) tile = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 22, maxNativeZoom: 19 }); tile.addTo(map); }
     else { if (tile) map.removeLayer(tile); }
@@ -126,7 +126,7 @@
   }
   function drawLabels() {
     labels.clearLayers();
-    if (!S.blocks.length) return;
+    if (!S.blocks.length || (mode === 'peta' && HP.pdf.has())) return; // PDF sudah memuat garis dan nomor blok sendiri
     var bd = map.getBounds().pad(0.05), n = 0;
     for (var i = 0; i < S.blocks.length && n < 350; i++) {
       var b = S.blocks[i]; if (!b.c || !bd.contains(b.c)) continue;
@@ -134,7 +134,7 @@
     }
   }
   function setMode(m) {
-    mode = m; $('sPeta').className = m === 'peta' ? 'on' : ''; $('sSat').className = m === 'sat' ? 'on' : '';
+    mode = m; $('mLbl').textContent = m === 'sat' ? 'Satelit' : 'Peta';
     drawAll(false);
   }
 
@@ -161,8 +161,7 @@
     map.on('moveend', drawLabels);
     $('bMenu').onclick = function () { drawer(true); };
     $('scrim').onclick = function () { drawer(false); };
-    $('sPeta').onclick = function () { setMode('peta'); };
-    $('sSat').onclick = function () { setMode('sat'); };
+    $('bMode').onclick = function () { setMode(mode === 'sat' ? 'peta' : 'sat'); };
     $('mImp').onclick = function () { drawer(false); $('file').click(); };
     $('file').onchange = function () { var f = this.files; if (f && f.length) importFiles(f).then(function () { $('file').value = ''; }); };
     $('mBlk').onclick = function () { drawer(false); HP.blokpdf.start(); };

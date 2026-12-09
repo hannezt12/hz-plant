@@ -97,6 +97,12 @@ jobs:
       - name: Tambah platform Android
         run: npx cap add android
 
+      - name: Pasang kode native (MainActivity)
+        run: |
+          DEST=android/app/src/main/java/com/hz/plant
+          mkdir -p "$DEST"
+          cp native/MainActivity.java "$DEST/MainActivity.java"
+
       - name: Ganti ikon aplikasi
         run: |
           RES=android/app/src/main/res
