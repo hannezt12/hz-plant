@@ -1,4 +1,4 @@
-/* HZ Plant v0.6.0 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
+/* HZ Plant v0.6.1 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
 (function () {
   'use strict';
   function $(i) { return document.getElementById(i); }
@@ -178,7 +178,7 @@
     $('bInput').onclick = function () { if (!S.blocks.length) { toast('Impor blok dulu'); return; } HP.input.open('krj'); };
     function acc(btn, box, arr) { $(btn).onclick = function () { var o = $(box).hidden; $(box).hidden = !o; $(arr).textContent = o ? '\u2304' : '\u203A'; }; }
     acc('mLst', 'lstBox', 'mLstA'); acc('mTpl', 'tplBox', 'mTplA');
-    HP.tag($('drawer').querySelector('h1'), 'MNU', 'Menu');
+    HP.tag($('drawer').querySelector('h1'), 'MNU', 'Menu'); HP.tag($('busyT'), 'PRG', 'Proses'); HP.tag($('bgT'), 'PRG.LAT', 'Proses latar');
     $('mPdf').onclick = function () { var o = $('acc').hidden; $('acc').hidden = !o; $('mPdfA').textContent = o ? '⌄' : '›'; if (o) accInfo(); };
     $('aPasang').onclick = function () { drawer(false); HP.choosePdf().then(function (f) { if (f) HP.impor.pdf(f); }); };
     $('aBlok').onclick = function () { drawer(false); HP.blokpdf.start(); };

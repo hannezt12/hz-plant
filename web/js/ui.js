@@ -7,10 +7,29 @@
   // judul panel: tap judul = tampil kode + nama jalur panel (untuk komunikasi)
   HP.ttl = function (tag, text, kode, path) { return '<' + tag + ' class="pt" data-kode="' + esc(kode) + '" data-path="' + esc(path) + '">' + esc(text) + '</' + tag + '>'; };
   HP.tag = function (el, kode, path) { if (el) { el.classList.add('pt'); el.setAttribute('data-kode', kode); el.setAttribute('data-path', path); } };
+  var kodeTxt = '';
+  function copyTxt(t) {
+    function fb() { var a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;left:-999px;top:0;-webkit-user-select:text;user-select:text'; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); } catch (e) {} a.remove(); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).catch(fb); else fb();
+  }
   document.addEventListener('click', function (e) {
-    var t = e.target.closest && e.target.closest('[data-kode]'); if (!t) return;
-    HP.toast(t.getAttribute('data-kode') + '  —  ' + t.getAttribute('data-path'), 5000, true);
+    var tg = e.target.closest && e.target.closest('[data-kode]'); if (!tg) return;
+    kodeTxt = tg.getAttribute('data-kode') + ' \u2014 ' + tg.getAttribute('data-path');
+    document.getElementById('kodeT').textContent = kodeTxt; document.getElementById('kode').hidden = false;
   }, true);
+  document.getElementById('kodeC').onclick = function () { copyTxt(kodeTxt); HP.toast('Tersalin', 1500); };
+  document.getElementById('kodeX').onclick = function () { document.getElementById('kode').hidden = true; };
+  // tampil seperti app native: tanpa menu tekan-lama bawaan web (kolom isian tetap bisa disalin/tempel)
+  document.addEventListener('contextmenu', function (e) { var n = e.target.tagName; if (n !== 'INPUT' && n !== 'TEXTAREA') e.preventDefault(); });
+  // keyboard: angkat panel setinggi keyboard + gulir kolom aktif ke tengah
+  var vv = window.visualViewport;
+  function kb() {
+    var h = vv ? Math.max(0, Math.round(document.documentElement.clientHeight - vv.height - vv.offsetTop)) : 0;
+    document.documentElement.style.setProperty('--kb', h + 'px');
+    var a = document.activeElement; if (h > 0 && a && /INPUT|SELECT|TEXTAREA/.test(a.tagName) && a.scrollIntoView) setTimeout(function () { a.scrollIntoView({ block: 'center' }); }, 60);
+  }
+  if (vv) { vv.addEventListener('resize', kb); vv.addEventListener('scroll', kb); }
+  document.addEventListener('focusin', function (e) { if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) setTimeout(function () { kb(); if (e.target.scrollIntoView) e.target.scrollIntoView({ block: 'center' }); }, 350); });
 
   // pratinjau zoom: tombol - + Pas, geser dengan jari, cubit dua jari. render(lebarPx) -> Promise<canvas>
   HP.zvHtml = function () {

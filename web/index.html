@@ -20,7 +20,7 @@
 <div id="bg" hidden><span id="bgT"></span><div class="bar"><i id="bgBar"></i></div><button id="bgX">Batal</button></div>
 <div id="empty" hidden>
   <b>Belum ada data blok</b>
-  <span>Buka menu ☰ lalu pilih “Impor blok / peta PDF”.</span>
+  <span>Buka menu ☰ lalu pilih “Import blok (hztrip)” atau “Peta PDF”.</span>
 </div>
 <div id="scrim" hidden></div>
 <aside id="drawer" hidden>
@@ -38,17 +38,17 @@
     <button class="m sub red" id="aHapus"><span>Hapus peta PDF</span></button>
   </div>
   <h2>Data</h2>
-  <button class="m" id="mImp"><span>Impor blok (.hzblok)</span><span>›</span></button>
+  <button class="m" id="mImp"><span>Import blok (hztrip)</span><span>›</span></button>
   <div id="info" class="note"></div>
   <button class="m" id="mClr"><span>Hapus semua data</span><span>›</span></button>
   </div>
-  <div class="grow"></div>
-  <div class="note ctr">Versi 0.6.0</div>
+    <div class="note ctr">Versi 0.6.1</div>
   <div class="note ctr">app by : Yohanes div2</div>
 </aside>
 <div id="sheet" hidden></div>
 <div id="busy" hidden><div><b id="busyT"></b><div id="busyM" class="note"></div><div class="bar"><i id="busyBar"></i></div><button class="btn sec" id="busyX" hidden>Batal</button></div></div>
 <div id="toast" hidden></div>
+<div id="kode" hidden><span id="kodeT"></span><button id="kodeC" aria-label="Salin"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/></svg></button><button id="kodeX" aria-label="Tutup">×</button></div>
 <input type="file" id="filePdf" accept=".pdf,application/pdf" hidden>
 <input type="file" id="file" accept=".hzblok,.zip,application/zip,application/octet-stream" multiple hidden>
 <script src="vendor/leaflet.js"></script>
