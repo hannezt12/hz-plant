@@ -275,35 +275,32 @@
 
   function layerStep(doc, page, cfg, layers, G) {
     return new Promise(function (resolve, reject) {
-      var auto = /blok|block|batas|bound|poligon|polygon|petak/i;
-      var h = '<b>Pilih layer garis blok</b><p>Centang layer yang berisi garis batas blok saja. Nomor blok dibaca dari teks PDF, tidak dari layer.</p><div class="lyl">';
-      layers.forEach(function (l, i) { h += '<label><input type="checkbox" data-i="' + i + '"' + (auto.test(l.name) ? ' checked' : '') + '> <span>' + esc(l.name) + '</span></label>'; });
-      h += '</div><canvas class="lyp" width="300" height="200"></canvas><div class="muted" id="lyMsg"></div><div class="row"><button class="btn" data-n="1">Batal</button><button class="btn pri" data-y="1">Lanjut</button></div>';
-      var d = sheet(h), cvp = d.querySelector('.lyp'), tm = 0, gen = 0;
+      var auto = /blok|block|batas|bound|poligon|polygon|petak/i, mem = null;
+      try { mem = JSON.parse(localStorage.getItem('hzplant_blokhid')); } catch (e) { mem = null; }
+      var h = HP.ttl('b', 'Pilih layer garis blok', 'PDF.BLK.LAP', 'Menu \u203A Peta PDF \u203A Buat blok dari PDF \u203A Pilih layer garis blok') + '<p>Centang layer yang berisi garis batas blok saja. Nomor blok dibaca dari teks PDF, tidak dari layer.</p><div class="lyl">';
+      layers.forEach(function (l, i) { var on = mem ? mem.indexOf(l.name) >= 0 : auto.test(l.name); h += '<label><input type="checkbox" data-i="' + i + '"' + (on ? ' checked' : '') + '> <span>' + esc(l.name) + '</span></label>'; });
+      h += '</div>' + HP.zvHtml() + '<div class="row"><button class="btn" data-n="1">Batal</button><button class="btn pri" data-y="1">Lanjut</button></div>';
+      var d = sheet(h), tm = 0;
       function hidden() { var hid = {}; d.querySelectorAll('input[data-i]').forEach(function (c) { hid[layers[+c.getAttribute('data-i')].id] = !c.checked; }); return hid; }
       function apply(hid) { layers.forEach(function (l) { cfg.setVisibility(l.id, !hid[l.id]); }); }
-      function preview() {
-        var my = ++gen, hid = hidden(), c = cvp.getContext('2d'), sc = 300 / Math.max(G.W, G.H) * G.s / G.s;
-        apply(hid);
-        var f = 300 / G.W; if (G.H * f > 200) f = 200 / G.H;
-        cvp.width = Math.max(10, Math.round(G.W * f)); cvp.height = Math.max(10, Math.round(G.H * f));
-        c.fillStyle = '#fff'; c.fillRect(0, 0, cvp.width, cvp.height);
-        $('lyMsg') && ($('lyMsg').textContent = 'Memuat pratinjau…');
-        var sp = G.s * f;
-        var vp = page.getViewport({ scale: sp, offsetX: sp * (G.pv[0] - G.bx0) / 1, offsetY: sp * (G.by1 - G.pv[3]) });
-        page.render({ canvasContext: c, viewport: vp, background: '#ffffff', optionalContentConfigPromise: Promise.resolve(cfg) }).promise.then(function () {
-          if (my === gen && $('lyMsg')) $('lyMsg').textContent = 'Pratinjau: hanya layer yang dicentang.';
-        }).catch(function () { if (my === gen && $('lyMsg')) $('lyMsg').textContent = 'Pratinjau tidak bisa dibuat.'; });
-      }
-      d.querySelector('.lyl').onchange = function () { clearTimeout(tm); tm = setTimeout(preview, 350); };
+      var zv = HP.zvInit(d, function (w) {
+        var hid = hidden(); apply(hid);
+        var f = w / G.W, sp = G.s * f, tmp = document.createElement('canvas');
+        tmp.width = Math.max(10, Math.round(G.W * f)); tmp.height = Math.max(10, Math.round(G.H * f));
+        var c = tmp.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, tmp.width, tmp.height);
+        var vp = page.getViewport({ scale: sp, offsetX: sp * (G.pv[0] - G.bx0), offsetY: sp * (G.by1 - G.pv[3]) });
+        return page.render({ canvasContext: c, viewport: vp, background: '#ffffff', optionalContentConfigPromise: Promise.resolve(cfg) }).promise.then(function () { return tmp; });
+      });
+      d.querySelector('.lyl').onchange = function () { clearTimeout(tm); tm = setTimeout(function () { zv.refresh(true); }, 350); };
       d.onclick = function (e) {
         if (e.target.getAttribute && e.target.getAttribute('data-y')) {
           var hid = hidden(), any = layers.some(function (l) { return !hid[l.id]; });
           if (!any) { HP.toast('Centang minimal satu layer', 2500); return; }
+          try { localStorage.setItem('hzplant_blokhid', JSON.stringify(layers.filter(function (l) { return !hid[l.id]; }).map(function (l) { return l.name; }))); } catch (x) {}
           close(d); apply(hid); resolve(hid);
         } else if ((e.target.getAttribute && e.target.getAttribute('data-n')) || e.target === d) { close(d); reject(new Error('Dibatalkan')); }
       };
-      setTimeout(preview, 100);
+      setTimeout(function () { zv.refresh(false); }, 100);
     });
   }
 
@@ -314,7 +311,7 @@
       Object.keys(names).forEach(function (n) { if (names[n] > 1) kembar[n] = names[n]; });
       var probs = [];
       b.forEach(function (x, i) { if (x.est || x.drop || kembar[x.n]) probs.push(i); });
-      var h = '<b>Hasil baca PDF</b><div class="rvs">' +
+      var h = HP.ttl('b', 'Hasil baca PDF', 'PDF.BLK.HSL', 'Menu \u203A Peta PDF \u203A Buat blok dari PDF \u203A Hasil baca PDF') + '<div class="rvs">' +
         '<div>Nomor blok ditemukan: <b>' + st.found + '</b></div>' +
         '<div>Poligon terbentuk: <b>' + st.ok + '</b></div>' +
         '<div>Tanpa poligon (perkiraan 30 m): <b>' + st.est + '</b></div>' +

@@ -1,4 +1,4 @@
-/* HZ Plant v0.5.1 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
+/* HZ Plant v0.6.0 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
 (function () {
   'use strict';
   function $(i) { return document.getElementById(i); }
@@ -7,7 +7,8 @@
 
   // ---------- penyimpanan (IndexedDB) ----------
   var HP = window.HP = window.HP || {}, db;
-  HP.$ = $; HP.sheetOpen = false;
+  HP.$ = $; HP.sheetOpen = false; HP.blocks = function () { return S.blocks; };
+  HP.redraw = function () { if (map) { HP.blokmap.set(S.blocks); } };
   HP.blok = { importObj: function (o) { return importObj(o); } };
   HP.busy = function (on, title, msg, pct, onCancel) {
     var b = $('busy'); b.hidden = !on; if (!on) return;
@@ -21,9 +22,10 @@
   function kget(k) { return new Promise(function (res) { var q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = function () { res(q.result); }; q.onerror = function () { res(undefined); }; }); }
   function kput(k, v) { return new Promise(function (res, rej) { var t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = function () { rej(t.error); }; }); }
   function kdel(k) { return new Promise(function (res) { var t = db.transaction('kv', 'readwrite'); t.objectStore('kv').delete(k); t.oncomplete = res; t.onerror = res; }); }
+  HP.kv = { get: function (k) { return kget(k); }, put: function (k, v) { return kput(k, v); } };
   function saveBlocks() { return kput('blocks', { blocks: S.blocks, master: S.master }); }
 
-  function toast(t, ms) { var e = $('toast'); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { e.hidden = true; }, ms || 3200); }
+  function toast(t, ms, top) { var e = $('toast'); e.textContent = t; e.className = top ? 'top' : ''; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { e.hidden = true; }, ms || 3200); }
   HP.toast = toast;
 
   // ---------- geometri ----------
@@ -140,31 +142,43 @@
   }
 
   // ---------- lembar blok ----------
-  function closeSheet() { $('sheet').hidden = true; }
+  function closeSheet() { $('sheet').hidden = true; HP.blokmap.select(null); }
+  function hist(b) {
+    var D = HP.D, r = D.worksOf(b.name); if (!r.length) return '';
+    return '<div class="hist">' + r.slice(0, 20).map(function (x) {
+      var w = x.w; return '<div class="hi"><span>' + D.dmy(w.tgl) + ' \u00B7 ' + esc(D.katName(w.kat)) + ' \u00B7 ' + (w.cara === 'manual' ? 'Manual' : w.cara === 'mekanis' ? 'Mekanis' : 'Tanpa') + ' \u00B7 ' + (w.jenis === 'rcn' ? 'Rencana' : 'Dikerjakan') + ' \u00B7 ' + D.fmt(x.b.ha) + ' ha</span><button class="x" data-wx="' + w.id + '" aria-label="Hapus">\u00D7</button></div>';
+    }).join('') + '</div>';
+  }
   function openSheet(b) {
     var sh = $('sheet');
     sh.innerHTML = '<h3>' + esc(b.name) + '</h3><div class="r"><span>Luas</span><span>' + String(b.ha).replace('.', ',') + ' ha</span></div>' +
       '<div class="g2"><label>Status tanaman<select id="shSt"><option value="">-</option>' + ['PC', 'RC1', 'RC2', 'RC3'].map(function (x) { return '<option' + (b.st === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>' +
       '<label>Bulan tanam / tebang<input type="month" id="shBl" value="' + esc(b.bln || '') + '"></label></div>' +
-      '<div class="g2"><button class="btn sec" id="shX">Tutup</button><button class="btn" id="shY">Simpan</button></div>';
-    sh.hidden = false;
+      hist(b) + '<div class="g2"><button class="btn sec" id="shX">Tutup</button><button class="btn" id="shY">Simpan</button></div>';
+    sh.hidden = false; HP.blokmap.select(b);
+    HP.tag(sh.querySelector('h3'), 'BLK', 'Peta \u203A Blok ' + b.name);
     $('shX').onclick = closeSheet;
+    sh.onclick = function (e) { var x = e.target.getAttribute && e.target.getAttribute('data-wx'); if (!x) return; var w = HP.D.works.filter(function (q) { return q.id === x; })[0]; if (w && confirm('Hapus catatan ini' + (w.blok.length > 1 ? ' (berisi ' + w.blok.length + ' blok)' : '') + '?')) HP.D.delWork(x).then(function () { openSheet(b); HP.redraw(); }); };
     $('shY').onclick = function () { b.st = $('shSt').value; b.bln = $('shBl').value; saveBlocks().then(function () { closeSheet(); toast('Tersimpan'); }); };
   }
 
   // ---------- drawer ----------
   function drawer(on) { $('drawer').hidden = !on; $('scrim').hidden = !on; }
-  window.hzBack = function () { if (!$('sr').hidden) { $('sr').hidden = true; return true; } if (!$('drawer').hidden) { drawer(false); return true; } if (!$('sheet').hidden) { closeSheet(); return true; } return false; };
+  window.hzBack = function () { if (HP.input.isOpen()) { if (HP.input.picking()) { document.getElementById('pkOk').click(); } else HP.input.close(); return true; } if (!$('sr').hidden) { $('sr').hidden = true; return true; } if (!$('drawer').hidden) { drawer(false); return true; } if (!$('sheet').hidden) { closeSheet(); return true; } return false; };
 
   function init() {
     map = L.map('map', { zoomControl: false, attributionControl: false, zoomSnap: 0.5, preferCanvas: true, maxZoom: 21, minZoom: 2 }).setView([-4.8, 105.2], 14);
-    HP.map = map; HP.blokmap.attach(map, openSheet);
+    HP.map = map; HP.blokmap.attach(map, function (b) { if (HP.pick) HP.pick(b); else openSheet(b); });
     HP.afterPdf = function (partial) { var first = !pdfLayer; drawAll(first); if (!partial) accInfo(); };
     $('bMenu').onclick = function () { drawer(true); };
     $('scrim').onclick = function () { drawer(false); };
     $('bMode').onclick = function () { setMode(mode === 'sat' ? 'peta' : 'sat'); };
     $('mImp').onclick = function () { drawer(false); $('file').click(); };
     $('file').onchange = function () { var f = this.files; if (f && f.length) importFiles(f).then(function () { $('file').value = ''; }); };
+    $('bInput').onclick = function () { if (!S.blocks.length) { toast('Impor blok dulu'); return; } HP.input.open('krj'); };
+    function acc(btn, box, arr) { $(btn).onclick = function () { var o = $(box).hidden; $(box).hidden = !o; $(arr).textContent = o ? '\u2304' : '\u203A'; }; }
+    acc('mLst', 'lstBox', 'mLstA'); acc('mTpl', 'tplBox', 'mTplA');
+    HP.tag($('drawer').querySelector('h1'), 'MNU', 'Menu');
     $('mPdf').onclick = function () { var o = $('acc').hidden; $('acc').hidden = !o; $('mPdfA').textContent = o ? '⌄' : '›'; if (o) accInfo(); };
     $('aPasang').onclick = function () { drawer(false); HP.choosePdf().then(function (f) { if (f) HP.impor.pdf(f); }); };
     $('aBlok').onclick = function () { drawer(false); HP.blokpdf.start(); };
@@ -185,7 +199,8 @@
       map.once('locationerror', function () { toast('Lokasi tidak tersedia'); });
       map.locate({ setView: true, maxZoom: 18 });
     };
-    idb().then(function () { return Promise.all([kget('blocks'), HP.pdf.ready]); }).then(function (r) {
+    idb().then(function () { return Promise.all([kget('blocks'), HP.pdf.ready, HP.D.load()]); }).then(function (r) {
+      HP.menu.build();
       if (r[0]) { S.blocks = r[0].blocks || []; S.master = r[0].master || null; }
       drawAll(true); HP.impor.pending();
     }).catch(function (e) { toast('Gagal memuat data: ' + (e && e.message || e)); });

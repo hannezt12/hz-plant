@@ -1,0 +1,142 @@
+/* HZ Plant - form Input pekerjaan: Rencana | Dikerjakan; cara Manual / Mekanis (chemical / non-chemical) / Tanpa */
+(function () {
+  'use strict';
+  var HP = window.HP = window.HP || {}, D = HP.D, F, root, picking = false;
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function fresh(jenis, old) {
+    var o = old || {};
+    return { jenis: jenis, tgl: o.tgl || today(), kat: o.kat || 'pre', cara: o.cara || 'manual', kim: o.kim !== false, pengawas: o.pengawas || '', vendor: o.vendor || '', tenaga: o.tenaga || '', unitTgk: o.unitTgk || '', driverTgk: o.driverTgk || '', impl: o.impl || '', apl: o.apl || [{ unit: '', driver: '' }], herb: o.herb || [{ n: '', dose: '' }], blok: o.blok || [], cat: o.cat || '' };
+  }
+  function sel(f, key, val, i, k) {
+    var arr = D.lists[key] || [], at = i == null ? '' : ' data-a="' + f + '" data-i="' + i + '" data-k="' + k + '"', o = '<option value="">-</option>', found = !val;
+    arr.forEach(function (x) { if (x === val) found = true; o += '<option' + (x === val ? ' selected' : '') + '>' + esc(x) + '</option>'; });
+    if (!found) o += '<option selected>' + esc(val) + '</option>';
+    return '<select' + (i == null ? ' data-f="' + f + '"' : at) + ' data-l="' + key + '">' + o + '<option value="__new">+ Tambah baru...</option></select>';
+  }
+  function lab(t, h) { return '<label>' + t + h + '</label>'; }
+  function totalHa() { return F.blok.reduce(function (s, b) { return s + (+b.ha || 0); }, 0); }
+  function herbSel(r, i) {
+    var o = '<option value="">-</option>', found = !r.n;
+    (D.lists.herb || []).forEach(function (x) { if (x.n === r.n) found = true; o += '<option value="' + esc(x.n) + '"' + (x.n === r.n ? ' selected' : '') + '>' + esc(x.n) + ' (' + x.sat + ')</option>'; });
+    if (!found) o += '<option selected value="' + esc(r.n) + '">' + esc(r.n) + '</option>';
+    return '<select data-a="herb" data-i="' + i + '" data-k="n" data-l="herb">' + o + '<option value="__new">+ Tambah baru...</option></select>';
+  }
+  function satOf(n) { var l = D.lists.herb || []; for (var i = 0; i < l.length; i++) if (l[i].n === n) return l[i].sat; return 'liter'; }
+
+  function view() {
+    var rc = F.jenis === 'rcn', c = F.cara, kim = F.kim, h = '';
+    h += HP.ttl('b', 'Input pekerjaan', rc ? 'INP.RCN' : 'INP.KRJ', 'Input › ' + (rc ? 'Rencana' : 'Dikerjakan')) .replace('<b ', '<h3 ');
+    h = h.replace('</b>', '</h3>');
+    h += '<div class="seg"><button data-j="rcn" class="' + (rc ? 'on' : '') + '">Rencana</button><button data-j="krj" class="' + (!rc ? 'on' : '') + '">Dikerjakan</button></div>';
+    h += '<div class="g2">' + lab('Tanggal', '<input type="date" data-f="tgl" value="' + esc(F.tgl) + '">') + lab('Kategori', '<select data-f="kat">' + D.KAT.map(function (k) { return '<option value="' + k[0] + '"' + (F.kat === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select>') + '</div>';
+    var cn = c === 'manual' ? 'Manual' : c === 'mekanis' ? 'Mekanis' : 'Tanpa';
+    h += '<div class="g2"><label>Cara<button class="btn cy" data-cy="cara">' + cn + ' ↻</button></label>' + (c === 'mekanis' ? '<label>Jenis<button class="btn cy" data-cy="kim">' + (kim ? 'Chemical' : 'Non-chemical') + ' ↻</button></label>' : '<span></span>') + '</div>';
+    if (!rc && c === 'manual') h += '<div class="g2">' + lab('Pengawas', sel('pengawas', 'pengawas', F.pengawas)) + lab('Mandor / Vendor', sel('vendor', 'vendor', F.vendor)) + '</div>' + lab('Tenaga (orang)', '<input type="number" inputmode="numeric" data-f="tenaga" value="' + esc(F.tenaga) + '">');
+    if (!rc && c === 'mekanis') h += '<div class="g2">' + lab('Pengawas', sel('pengawas', 'pengawas', F.pengawas)) + lab('Implemen', sel('impl', kim ? 'implKim' : 'implNon', F.impl)) + '</div>';
+    if (rc && c === 'mekanis') h += lab('Implemen', sel('impl', kim ? 'implKim' : 'implNon', F.impl));
+    if (!rc && c === 'mekanis') {
+      F.apl.forEach(function (r, i) { h += '<div class="g3">' + lab('Unit aplikasi', sel('apl', 'unitApl', r.unit, i, 'unit')) + lab('Driver', sel('apl', 'driver', r.driver, i, 'driver')) + (F.apl.length > 1 ? '<button class="x" data-ax="' + i + '" aria-label="Hapus">×</button>' : '<span></span>') + '</div>'; });
+      h += '<button class="btn sec" data-aa="1">+ Unit aplikasi</button>';
+    }
+    var tank = !rc && ((c === 'manual') || (c === 'mekanis' && kim));
+    if (tank) h += '<div class="g2">' + lab('Unit tangki', sel('unitTgk', 'unitTgk', F.unitTgk)) + lab('Driver tangki', sel('driverTgk', 'driver', F.driverTgk)) + '</div>';
+    // blok
+    h += '<div class="bl"><label>Blok<input id="iBl" placeholder="Ketik nomor blok" autocomplete="off" autocapitalize="characters"></label><div id="iSg"></div><button class="btn sec" data-pick="1">Pilih di peta</button>';
+    F.blok.forEach(function (b, i) { h += '<div class="chip"><b>' + esc(b.name) + '</b><span>ha</span><input type="number" inputmode="decimal" step="0.01" data-b="' + i + '" value="' + esc(b.ha) + '"><button class="x" data-bx="' + i + '" aria-label="Hapus">×</button></div>'; });
+    h += '<div class="muted">Total ' + D.fmt(totalHa()) + ' ha' + (F.blok.length ? ' (' + F.blok.length + ' blok)' : '') + '</div></div>';
+    // herbisida
+    if (c === 'manual' || (c === 'mekanis' && kim)) {
+      h += '<div class="gh">Herbisida</div>';
+      F.herb.forEach(function (r, i) {
+        var tot = (+String(r.dose).replace(',', '.') || 0) * totalHa();
+        h += '<div class="g3">' + lab('Nama', herbSel(r, i)) + lab('Dosis/ha (' + satOf(r.n) + ')', '<input type="number" inputmode="decimal" step="0.01" data-a="herb" data-i="' + i + '" data-k="dose" value="' + esc(r.dose) + '">') + (F.herb.length > 1 ? '<button class="x" data-hx="' + i + '" aria-label="Hapus">×</button>' : '<span></span>') + '</div>' + (r.n && tot ? '<div class="muted">Total ' + esc(r.n) + ': ' + D.fmt(tot) + ' ' + satOf(r.n) + '</div>' : '');
+      });
+      h += '<button class="btn sec" data-ha="1">+ Herbisida</button>';
+    }
+    h += lab('Catatan', '<input data-f="cat" value="' + esc(F.cat) + '">');
+    h += '<div class="g2"><button class="btn sec" data-close="1">Batal</button><button class="btn" data-save="1">Simpan</button></div>';
+    return h;
+  }
+  function render() { var sc = root.firstChild ? root.firstChild.scrollTop : 0; root.innerHTML = '<div>' + view() + '</div>'; root.firstChild.scrollTop = sc; sug(); }
+  function sug() {
+    var q = (document.getElementById('iBl') || {}).value; q = (q || '').replace(/\s+/g, '').toUpperCase(); var box = document.getElementById('iSg'); if (!box) return;
+    var r = [], have = {}; F.blok.forEach(function (b) { have[b.name] = 1; });
+    if (q) HP.blocks().forEach(function (b) { var n = b.name.replace(/\s+/g, '').toUpperCase(); var k = n === q ? 0 : n.indexOf(q) === 0 ? 1 : n.indexOf(q) > 0 ? 2 : 9; if (k < 9 && !have[b.name]) r.push({ b: b, k: k }); });
+    r.sort(function (a, b) { return a.k - b.k || (a.b.name < b.b.name ? -1 : 1); });
+    box.innerHTML = r.slice(0, 5).map(function (x, i) { return '<button data-s="' + i + '"><span>' + esc(x.b.name) + '</span><span>' + D.fmt(x.b.ha) + ' ha</span></button>'; }).join('');
+    box._r = r;
+  }
+  function addBlok(b) { if (F.blok.some(function (x) { return x.name === b.name; })) return false; F.blok.push({ name: b.name, ha: +b.ha || 0, max: +b.ha || 0 }); return true; }
+
+  function onInput(e) {
+    var t = e.target, f = t.getAttribute('data-f'), a = t.getAttribute('data-a'), b = t.getAttribute('data-b');
+    if (t.id === 'iBl') { sug(); return; }
+    if (b != null) { F.blok[+b].ha = t.value; return; }
+    if (a) { if (t.value === '__new') return; F[a][+t.getAttribute('data-i')][t.getAttribute('data-k')] = t.value; return; }
+    if (f) { if (t.value === '__new') return; F[f] = t.value; }
+  }
+  function onChange(e) {
+    var t = e.target; if (t.value === '__new') {
+      var key = t.getAttribute('data-l'), n = prompt('Nama baru'); n = n && n.trim();
+      if (n) {
+        var arr = D.lists[key]; if (key === 'herb') { var sat = confirm('Satuan herbisida: OK = liter, Batal = kg') ? 'liter' : 'kg'; if (!arr.some(function (x) { return x.n === n; })) arr.push({ n: n, sat: sat }); }
+        else if (arr.indexOf(n) < 0) arr.push(n);
+        D.saveLists(); HP.menu.count();
+        var a = t.getAttribute('data-a'), f = t.getAttribute('data-f');
+        if (a) F[a][+t.getAttribute('data-i')][t.getAttribute('data-k')] = n; else if (f) F[f] = n;
+      } else { var a2 = t.getAttribute('data-a'), f2 = t.getAttribute('data-f'); t.value = a2 ? F[a2][+t.getAttribute('data-i')][t.getAttribute('data-k')] : (f2 ? F[f2] : ''); return; }
+      render(); return;
+    }
+    if (t.getAttribute('data-f') === 'kat' || t.getAttribute('data-k') === 'n') render();
+  }
+  function onClick(e) {
+    var t = e.target.closest ? e.target.closest('button') : null; if (!t) { if (e.target === root) close(); return; }
+    var g = function (n) { return t.getAttribute(n); };
+    if (g('data-j')) { F = fresh(g('data-j'), F); render(); return; }
+    if (g('data-cy') === 'cara') { F.cara = F.cara === 'manual' ? 'mekanis' : F.cara === 'mekanis' ? 'tanpa' : 'manual'; render(); return; }
+    if (g('data-cy') === 'kim') { F.kim = !F.kim; F.impl = ''; render(); return; }
+    if (g('data-aa')) { F.apl.push({ unit: '', driver: '' }); render(); return; }
+    if (g('data-ax') != null) { F.apl.splice(+g('data-ax'), 1); render(); return; }
+    if (g('data-ha')) { F.herb.push({ n: '', dose: '' }); render(); return; }
+    if (g('data-hx') != null) { F.herb.splice(+g('data-hx'), 1); render(); return; }
+    if (g('data-bx') != null) { F.blok.splice(+g('data-bx'), 1); render(); return; }
+    if (g('data-s') != null) { var r = document.getElementById('iSg')._r[+g('data-s')]; if (r) { addBlok(r.b); render(); } return; }
+    if (g('data-pick')) { pick(); return; }
+    if (g('data-close')) { close(); return; }
+    if (g('data-save')) save();
+  }
+  function pick() {
+    picking = true; root.style.display = 'none';
+    var bar = document.createElement('div'); bar.id = 'pickBar'; bar.innerHTML = HP.ttl('b', 'Pilih blok di peta', 'INP.PLH', 'Input › Pilih blok di peta') + '<span id="pkN"></span><button class="btn" id="pkOk">Selesai</button>'; document.body.appendChild(bar);
+    function upd() { document.getElementById('pkN').textContent = F.blok.length + ' blok'; }
+    upd();
+    HP.pick = function (b) { if (!addBlok(b)) { var i = F.blok.findIndex(function (x) { return x.name === b.name; }); F.blok.splice(i, 1); } HP.blokmap.select(b); upd(); HP.toast(b.name + ' · ' + D.fmt(b.ha) + ' ha · total ' + D.fmt(totalHa()) + ' ha', 1600); };
+    document.getElementById('pkOk').onclick = function () { HP.pick = null; picking = false; bar.remove(); HP.blokmap.select(null); root.style.display = ''; render(); };
+  }
+  function save() {
+    if (!F.tgl) { HP.toast('Isi tanggal'); return; }
+    if (!F.blok.length) { HP.toast('Pilih minimal 1 blok'); return; }
+    var w = { jenis: F.jenis, tgl: F.tgl, kat: F.kat, cara: F.cara, cat: F.cat.trim(), blok: F.blok.map(function (b) { return { name: b.name, ha: +String(b.ha).replace(',', '.') || 0 }; }) };
+    var kim = F.cara === 'mekanis' ? F.kim : (F.cara === 'manual');
+    if (F.cara === 'mekanis') { w.kim = F.kim; w.impl = F.impl; }
+    if (F.jenis === 'krj') {
+      if (F.cara !== 'tanpa') w.pengawas = F.pengawas;
+      if (F.cara === 'manual') { w.vendor = F.vendor; w.tenaga = +F.tenaga || 0; }
+      if (F.cara === 'mekanis') w.apl = F.apl.filter(function (r) { return r.unit || r.driver; });
+      if (kim && F.cara !== 'tanpa') { w.unitTgk = F.unitTgk; w.driverTgk = F.driverTgk; }
+    }
+    if (kim && F.cara !== 'tanpa') w.herb = F.herb.filter(function (r) { return r.n; }).map(function (r) { return { n: r.n, sat: satOf(r.n), dose: +String(r.dose).replace(',', '.') || 0 }; });
+    D.addWork(w).then(function () { HP.toast('Tersimpan (' + w.blok.length + ' blok)'); close(); if (HP.redraw) HP.redraw(); });
+  }
+  function close() { if (HP.pick) HP.pick = null; var b = document.getElementById('pickBar'); if (b) b.remove(); HP.blokmap.select(null); if (root) root.remove(); root = null; }
+  HP.input = {
+    open: function (jenis) {
+      if (root) close();
+      F = fresh(jenis || 'krj'); root = document.createElement('div'); root.className = 'cfm bpf inp'; document.body.appendChild(root);
+      root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onChange);
+      render();
+    },
+    isOpen: function () { return !!root; }, close: close, picking: function () { return picking; }
+  };
+})();

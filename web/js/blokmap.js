@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var HP = window.HP = window.HP || {}, MINZ = 13, LABZ = 15, TOL = 1;
-  var map, cv, ctx, raf = 0, hl = null, hlT = 0, items = [], opt = { outline: false, labels: true }, onTap = null;
+  var map, cv, ctx, raf = 0, hl = null, hlT = 0, sel = null, items = [], opt = { outline: false, labels: true }, onTap = null;
 
   function simplify(pts, tolM) { // Douglas-Peucker dalam meter
     var n = pts.length; if (n <= 4) return pts;
@@ -45,6 +45,11 @@
     var sz = map.getSize(), w = sz.x, h = sz.y, dpr = Math.min(window.devicePixelRatio || 1, 2);
     if (cv.__w !== w || cv.__h !== h || cv.__d !== dpr) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = w + 'px'; cv.style.height = h + 'px'; cv.__w = w; cv.__h = h; cv.__d = dpr; }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+    if (sel) { // blok yang sedang di-tap: diisi warna + garis tebal, tetap sampai panel blok ditutup
+      var sp = sel.p, sq = map.latLngToContainerPoint([sp[0], sp[1]]), ks; ctx.beginPath(); ctx.moveTo(sq.x, sq.y);
+      for (ks = 2; ks < sp.length; ks += 2) { sq = map.latLngToContainerPoint([sp[ks], sp[ks + 1]]); ctx.lineTo(sq.x, sq.y); }
+      ctx.closePath(); ctx.lineJoin = 'round'; ctx.fillStyle = 'rgba(245,197,24,.45)'; ctx.fill(); ctx.strokeStyle = '#000'; ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = '#F5C518'; ctx.lineWidth = 3; ctx.stroke();
+    }
     var z = map.getZoom(); if (z < MINZ || !items.length) return;
     var nw = map.containerPointToLatLng([0, 0]), se = map.containerPointToLatLng([w, h]), vn = nw.lat, vs = se.lat, vw = nw.lng, ve = se.lng, vis = [], i, k;
     for (i = 0; i < items.length; i++) { var bb = items[i].bb; if (bb[2] < vs || bb[0] > vn || bb[3] < vw || bb[1] > ve) continue; vis.push(items[i]); }
@@ -80,6 +85,7 @@
     },
     set: function (blocks) { prep(blocks); schedule(); },
     flash: function (blk) { var it = null; for (var i = 0; i < items.length; i++) if (items[i].b === blk) { it = items[i]; break; } if (!it) return; hl = it; clearTimeout(hlT); hlT = setTimeout(function () { hl = null; schedule(); }, 8000); map.fitBounds([[it.bb[0], it.bb[1]], [it.bb[2], it.bb[3]]], { padding: [60, 60], maxZoom: 19 }); schedule(); },
+    select: function (blk) { sel = null; if (blk) for (var i = 0; i < items.length; i++) if (items[i].b === blk) { sel = items[i]; break; } schedule(); },
     options: function (o) { opt.outline = !!o.outline; opt.labels = o.labels !== false; opt.light = !!o.light; schedule(); }
   };
 })();

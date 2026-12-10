@@ -12,6 +12,7 @@
 <div id="top">
   <button id="bMenu" class="ib" aria-label="Menu">☰</button>
   <button id="bMode" class="mode" aria-label="Ganti mode peta"><span id="mLbl">Peta</span><span aria-hidden="true">⇄</span></button>
+  <button id="bInput" class="ib" aria-label="Input pekerjaan"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16.5 4.5a2 2 0 013 3L8 19z"/></svg></button>
   <button id="bSearch" class="ib" aria-label="Cari nomor blok"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button>
 </div>
 <div id="sr" hidden><input id="srI" placeholder="Nomor blok" autocomplete="off" autocapitalize="characters"><div id="srL"></div></div>
@@ -24,8 +25,11 @@
 <div id="scrim" hidden></div>
 <aside id="drawer" hidden>
   <h1>HZ Plant</h1>
-  <h2>Data</h2>
-  <button class="m" id="mImp"><span>Impor blok (.hzblok)</span><span>›</span></button>
+  <div class="dsc">
+  <button class="m" id="mLst"><span>Daftar pilihan</span><span id="mLstA">›</span></button>
+  <div id="lstBox" hidden></div>
+  <button class="m" id="mTpl"><span>Tampilan peta</span><span id="mTplA">›</span></button>
+  <div id="tplBox" hidden></div>
   <button class="m" id="mPdf"><span>Peta PDF</span><span id="mPdfA">›</span></button>
   <div id="acc" hidden>
     <button class="m sub" id="aPasang"><span>Pasang atau ganti PDF</span></button>
@@ -33,10 +37,13 @@
     <div class="note" id="aInfo"></div>
     <button class="m sub red" id="aHapus"><span>Hapus peta PDF</span></button>
   </div>
+  <h2>Data</h2>
+  <button class="m" id="mImp"><span>Impor blok (.hzblok)</span><span>›</span></button>
   <div id="info" class="note"></div>
   <button class="m" id="mClr"><span>Hapus semua data</span><span>›</span></button>
+  </div>
   <div class="grow"></div>
-  <div class="note ctr">Versi 0.5.1</div>
+  <div class="note ctr">Versi 0.6.0</div>
   <div class="note ctr">app by : Yohanes div2</div>
 </aside>
 <div id="sheet" hidden></div>
@@ -45,12 +52,16 @@
 <input type="file" id="filePdf" accept=".pdf,application/pdf" hidden>
 <input type="file" id="file" accept=".hzblok,.zip,application/zip,application/octet-stream" multiple hidden>
 <script src="vendor/leaflet.js"></script>
+<script src="js/ui.js"></script>
 <script src="js/tiles.js"></script>
 <script src="js/blokmap.js"></script>
 <script src="js/pdfmap.js"></script>
 <script src="js/blokpdf.js"></script>
 <script src="js/batas.js"></script>
 <script src="js/impor.js"></script>
+<script src="js/data.js"></script>
+<script src="js/menu.js"></script>
+<script src="js/input.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

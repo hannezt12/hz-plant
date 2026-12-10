@@ -30,48 +30,31 @@
         if (!layers.length) { try { doc.destroy(); } catch (e) {} return []; }
         var mem = memGet() || [];
         return new Promise(function (resolve) {
-          var h = '<b>Pilih lapisan peta</b><p>Centang lapisan yang ingin ditampilkan. Hilangkan centang pada legenda atau objek yang tidak diperlukan.</p><div class="lyl">';
+          var h = HP.ttl('b', 'Pilih lapisan peta', 'PDF.LAP', 'Menu \u203A Peta PDF \u203A Pasang PDF \u203A Pilih lapisan') + '<p>Centang lapisan yang ingin ditampilkan. Hilangkan centang pada legenda atau objek yang tidak diperlukan.</p><div class="lyl">';
           layers.forEach(function (l, i) { h += '<label><input type="checkbox" data-i="' + i + '"' + (mem.indexOf(l.name) >= 0 ? '' : ' checked') + '> <span>' + esc(l.name) + '</span></label>'; });
-          h += '</div><div class="zrow"><button class="btn" data-z="-">−</button><button class="btn" data-z="+">+</button><button class="btn" data-z="0">Pas</button><span class="muted" id="lyMsg"></span></div><div class="lyv"><canvas class="lyp" width="300" height="200"></canvas></div><div class="row"><button class="btn" data-n="1">Batal</button><button class="btn pri" data-y="1">Pasang</button></div>';
-          var d = sheet(h), cvp = d.querySelector('.lyp'), tm = 0, gen = 0;
+          h += '</div>' + HP.zvHtml() + '<div class="row"><button class="btn" data-n="1">Batal</button><button class="btn pri" data-y="1">Pasang</button></div>';
+          var d = sheet(h), tm = 0;
           function hiddenNames() { var o = []; d.querySelectorAll('input[data-i]').forEach(function (c) { if (!c.checked) o.push(layers[+c.getAttribute('data-i')].name); }); return o; }
-          var zm = 1, BW = 330, box = d.querySelector('.lyv');
-          function preview(keep) {
-            var my = ++gen, hid = hiddenNames(), fx = 0.5, fy = 0.5;
+          var zv = HP.zvInit(d, function (w) {
+            var hid = hiddenNames();
             layers.forEach(function (l) { cfg.setVisibility(l.id, hid.indexOf(l.name) < 0); });
-            if (keep && cvp.clientWidth) { fx = (box.scrollLeft + box.clientWidth / 2) / cvp.clientWidth; fy = (box.scrollTop + box.clientHeight / 2) / cvp.clientHeight; }
-            $('lyMsg').textContent = 'Memuat...';
-            doc.getPage(1).then(function (pg) {
-              var v1 = pg.getViewport({ scale: 1 }), w = Math.min(BW * zm, 4000), vp = pg.getViewport({ scale: w / v1.width });
-              var tmp = document.createElement('canvas'); tmp.width = Math.max(10, Math.round(vp.width)); tmp.height = Math.max(10, Math.round(vp.height));
+            return doc.getPage(1).then(function (pg) {
+              var v1 = pg.getViewport({ scale: 1 }), vp = pg.getViewport({ scale: w / v1.width }), tmp = document.createElement('canvas');
+              tmp.width = Math.max(10, Math.round(vp.width)); tmp.height = Math.max(10, Math.round(vp.height));
               var c = tmp.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, tmp.width, tmp.height);
-              return pg.render({ canvasContext: c, viewport: vp, background: '#ffffff', optionalContentConfigPromise: Promise.resolve(cfg) }).promise.then(function () {
-                if (my !== gen) return;
-                cvp.width = tmp.width; cvp.height = tmp.height; cvp.style.width = tmp.width + 'px'; cvp.style.height = tmp.height + 'px';
-                cvp.getContext('2d').drawImage(tmp, 0, 0);
-                box.scrollLeft = fx * tmp.width - box.clientWidth / 2; box.scrollTop = fy * tmp.height - box.clientHeight / 2;
-                $('lyMsg').textContent = 'Zoom ' + (Math.round(zm * 10) / 10) + 'x';
-              });
-            }).catch(function () { if (my === gen) $('lyMsg').textContent = 'Pratinjau tidak bisa dibuat.'; });
-          }
-          function setZ(z, keep) { zm = Math.max(1, Math.min(8, z)); preview(keep); }
-          // cubit dua jari = zoom
-          var p0 = 0;
-          function dist(e) { var a = e.touches[0], b = e.touches[1]; return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); }
-          box.addEventListener('touchstart', function (e) { if (e.touches.length === 2) p0 = dist(e); }, { passive: true });
-          box.addEventListener('touchmove', function (e) { if (e.touches.length === 2 && p0) { e.preventDefault(); cvp.style.transformOrigin = 'center'; cvp.style.transform = 'scale(' + (dist(e) / p0).toFixed(3) + ')'; } }, { passive: false });
-          box.addEventListener('touchend', function (e) { if (p0 && e.touches.length < 2) { var m = /scale\(([\d.]+)\)/.exec(cvp.style.transform || ''); cvp.style.transform = ''; var k = m ? parseFloat(m[1]) : 1; p0 = 0; if (Math.abs(k - 1) > 0.05) setZ(zm * k, true); } }, { passive: true });
-          d.querySelector('.lyl').onchange = function () { clearTimeout(tm); tm = setTimeout(function () { preview(true); }, 350); };
+              return pg.render({ canvasContext: c, viewport: vp, background: '#ffffff', optionalContentConfigPromise: Promise.resolve(cfg) }).promise.then(function () { return tmp; });
+            });
+          });
+          d.querySelector('.lyl').onchange = function () { clearTimeout(tm); tm = setTimeout(function () { zv.refresh(true); }, 350); };
           d.onclick = function (e) {
-            var t = e.target, y = t.getAttribute && t.getAttribute('data-y'), n = t.getAttribute && t.getAttribute('data-n'), z = t.getAttribute && t.getAttribute('data-z');
-            if (z) { setZ(z === '+' ? zm * 1.6 : (z === '-' ? zm / 1.6 : 1), z !== '0'); return; }
+            var t = e.target, y = t.getAttribute && t.getAttribute('data-y'), n = t.getAttribute && t.getAttribute('data-n');
             if (y) {
               var hid = hiddenNames();
               if (hid.length === layers.length) { HP.toast('Centang minimal satu lapisan', 2500); return; }
               d.remove(); try { doc.destroy(); } catch (x) {} resolve(hid);
             } else if (n || t === d) { d.remove(); try { doc.destroy(); } catch (x) {} resolve(null); }
           };
-          setTimeout(function () { preview(false); }, 100);
+          setTimeout(function () { zv.refresh(false); }, 100);
         });
       });
     });
@@ -120,7 +103,7 @@
       return HP.pdf.job().then(function (job) {
         if (!job) return;
         var pct = job.total ? Math.round(job.done / job.total * 100) : 0;
-        var d = sheet('<b>Proses peta belum selesai (' + pct + '%)</b><p>' + esc(job.name || 'peta.pdf') + '. Lanjutkan dari potongan terakhir, atau batalkan dan pakai peta yang sudah ada.</p><div class="row"><button class="btn" data-n="1">Batalkan</button><button class="btn pri" data-y="1">Lanjutkan</button></div>');
+        var d = sheet(HP.ttl('b', 'Proses peta belum selesai (' + pct + '%)', 'PDF.TNG', 'Menu \u203A Peta PDF \u203A Proses tertunda') + '<p>' + esc(job.name || 'peta.pdf') + '. Lanjutkan dari potongan terakhir, atau batalkan dan pakai peta yang sudah ada.</p><div class="row"><button class="btn" data-n="1">Batalkan</button><button class="btn pri" data-y="1">Lanjutkan</button></div>');
         d.onclick = function (e) {
           var t = e.target, y = t.getAttribute && t.getAttribute('data-y'), n = t.getAttribute && t.getAttribute('data-n');
           if (!y && !n) return;
