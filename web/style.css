@@ -1,7 +1,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 input,textarea{-webkit-user-select:text;user-select:text}
 body{overscroll-behavior:none;touch-action:manipulation}img,canvas{-webkit-user-drag:none}
-html,body{margin:0;-webkit-text-size-adjust:100%;height:100%;font-family:Roboto,system-ui,sans-serif;color:#111827;background:#fff;overflow:hidden}
+html,body{position:fixed;inset:0;width:100%;margin:0;-webkit-text-size-adjust:100%;height:100%;font-family:Roboto,system-ui,sans-serif;color:#111827;background:#fff;overflow:hidden}
 #map{position:absolute;inset:0;background:#fff}
 #map.sat{background:#222}
 #top{position:absolute;top:0;left:0;right:0;height:60px;padding:0 8px;display:flex;gap:10px;align-items:center;z-index:500;pointer-events:none}
@@ -94,3 +94,28 @@ body.sat #bSearch{display:flex;align-items:center;justify-content:center}
 #kode{position:absolute;top:76px;left:12px;right:12px;z-index:1100;background:#111827;color:#fff;border-radius:10px;padding:4px 4px 4px 14px;display:flex;align-items:center;gap:2px;font-size:14px;box-shadow:0 2px 8px rgba(0,0,0,.4)}
 #kode[hidden]{display:none}#kode span{flex:1;padding:8px 0;word-break:break-word}
 #kode button{width:44px;height:44px;border:0;background:transparent;color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center;flex:none}
+
+.ib,#bSearch,#bInput{display:flex;align-items:center;justify-content:center;padding:0}
+.m span svg{display:block;color:#6B7280}.m>span:last-child{display:flex;align-items:center}
+.x svg{display:block;margin:auto}.inp .cy{display:flex;align-items:center;justify-content:center;gap:8px}
+.mode span:last-child{display:flex}
+#kodeC svg,#kodeX svg{display:block}
+
+/* panel 80% tinggi, di tengah; judul dan tombol bawah tetap, isi bergulir */
+.cfm.inp,.cfm.lp{align-items:center;padding:0 8px}
+.cfm.inp>div,.cfm.lp>div{height:80%;max-height:none;border-radius:16px;padding:0;gap:0;overflow:hidden}
+.ph{flex:none;padding:14px 16px 10px;border-bottom:1px solid #E5E7EB}
+.pb{flex:1;min-height:0;overflow-y:auto;padding:10px 16px;display:flex;flex-direction:column;gap:8px;overscroll-behavior:contain}
+.pf{flex:none;padding:10px 16px 14px;border-top:1px solid #E5E7EB;display:flex;flex-direction:column;gap:8px;background:#fff}
+.pb .g2,.pf .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.inp .g3t{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 70px;gap:6px}
+.inp .g3p{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:6px;align-items:end}
+.inp .g3{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px}
+.ab{width:44px;height:44px;border:0;border-radius:22px;background:#111827;color:#fff;display:flex;align-items:center;justify-content:center;padding:0;flex:none}
+.hh{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:700;color:#4B5563;padding-top:6px}
+.btn,.seg button,.cy{flex:none;min-width:0;box-sizing:border-box}
+.seg{grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid #111827;gap:0}
+.seg button{border:0;height:44px}
+.pb .btn:active,.pf .btn:active,.seg button:active{transform:none}
+.addr{padding:0}
+.pb>*{flex-shrink:0}.seg{border-radius:22px}.seg button:first-child{border-radius:22px 0 0 22px}.seg button:last-child{border-radius:0 22px 22px 0}

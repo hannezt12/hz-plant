@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var HP = window.HP = window.HP || {}, MINZ = 13, LABZ = 15, TOL = 1;
-  var map, cv, ctx, raf = 0, hl = null, hlT = 0, sel = null, items = [], opt = { outline: false, labels: true }, onTap = null;
+  var map, cv, ctx, raf = 0, hl = null, hlT = 0, sel = null, marked = [], items = [], opt = { outline: false, labels: true }, onTap = null;
 
   function simplify(pts, tolM) { // Douglas-Peucker dalam meter
     var n = pts.length; if (n <= 4) return pts;
@@ -40,19 +40,52 @@
     });
   }
   function schedule() { if (!cv || raf) return; raf = requestAnimationFrame(function () { raf = 0; draw(); }); }
+  function pathOf(it) { var p = it.p, s0 = map.latLngToContainerPoint([p[0], p[1]]), kk; ctx.beginPath(); ctx.moveTo(s0.x, s0.y); for (kk = 2; kk < p.length; kk += 2) { s0 = map.latLngToContainerPoint([p[kk], p[kk + 1]]); ctx.lineTo(s0.x, s0.y); } ctx.closePath(); }
+  function drawSel() {
+    if (!sel) return;
+    pathOf(sel); ctx.lineJoin = 'round'; ctx.fillStyle = 'rgba(245,197,24,.45)'; ctx.fill(); ctx.strokeStyle = '#000'; ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = '#F5C518'; ctx.lineWidth = 3; ctx.stroke();
+  }
+  function hatch(it, col, cross, x0, y0, x1, y1) {
+    var sp = 7, hh = y1 - y0, k; ctx.strokeStyle = col; ctx.lineWidth = 1.4; ctx.beginPath();
+    for (k = x0 - hh; k < x1; k += sp) { ctx.moveTo(k, y1); ctx.lineTo(k + hh, y0); }
+    if (cross) for (k = x0; k < x1 + hh; k += sp) { ctx.moveTo(k, y1); ctx.lineTo(k - hh, y0); }
+    ctx.stroke();
+  }
+  function drawColors(vis, w, h) {
+    var set = HP.D.set, letters = [], i;
+    ctx.lineJoin = 'round';
+    for (i = 0; i < vis.length; i++) {
+      var it = vis[i], st = HP.warna.get(it.b); if (!st) continue;
+      var a = map.latLngToContainerPoint([it.bb[0], it.bb[1]]), b = map.latLngToContainerPoint([it.bb[2], it.bb[3]]);
+      var x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y), bw = x1 - x0, bh = y1 - y0;
+      if (bw < 1.5 && bh < 1.5) continue;
+      pathOf(it);
+      if (st.fill) { ctx.fillStyle = HP.warna.rgba(st.fill, st.alpha); ctx.fill(); }
+      if (st.hatch && bw > 8 && bh > 8) { ctx.save(); ctx.clip(); hatch(it, st.hcol, st.hatch === 2, x0, y0, x1, y1); ctx.restore(); pathOf(it); }
+      if (st.bcol) {
+        var tw = Math.max(1, Math.min(set.border, Math.min(bw, bh) * 0.22));
+        ctx.save(); ctx.clip(); ctx.strokeStyle = st.bcol; ctx.lineWidth = tw * 2; ctx.stroke(); ctx.restore();
+        pathOf(it); ctx.strokeStyle = st.bcol; ctx.lineWidth = 2; ctx.stroke();
+      }
+      if (st.letter && bw > 16 && bh > 16) { var c = map.latLngToContainerPoint(it.c); if (c.x > 0 && c.y > 0 && c.x < w && c.y < h) letters.push([st.letter, c.x, c.y]); }
+    }
+    if (letters.length) {
+      ctx.font = '800 17px Roboto, Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.fillStyle = '#fff';
+      letters.forEach(function (l) { ctx.strokeText(l[0], l[1], l[2]); ctx.fillText(l[0], l[1], l[2]); });
+    }
+  }
   function draw() {
     if (!cv || !map) return;
     var sz = map.getSize(), w = sz.x, h = sz.y, dpr = Math.min(window.devicePixelRatio || 1, 2);
     if (cv.__w !== w || cv.__h !== h || cv.__d !== dpr) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.width = w + 'px'; cv.style.height = h + 'px'; cv.__w = w; cv.__h = h; cv.__d = dpr; }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
-    if (sel) { // blok yang sedang di-tap: diisi warna + garis tebal, tetap sampai panel blok ditutup
-      var sp = sel.p, sq = map.latLngToContainerPoint([sp[0], sp[1]]), ks; ctx.beginPath(); ctx.moveTo(sq.x, sq.y);
-      for (ks = 2; ks < sp.length; ks += 2) { sq = map.latLngToContainerPoint([sp[ks], sp[ks + 1]]); ctx.lineTo(sq.x, sq.y); }
-      ctx.closePath(); ctx.lineJoin = 'round'; ctx.fillStyle = 'rgba(245,197,24,.45)'; ctx.fill(); ctx.strokeStyle = '#000'; ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = '#F5C518'; ctx.lineWidth = 3; ctx.stroke();
-    }
-    var z = map.getZoom(); if (z < MINZ || !items.length) return;
+    var z = map.getZoom(); if (!items.length) { drawSel(); return; }
     var nw = map.containerPointToLatLng([0, 0]), se = map.containerPointToLatLng([w, h]), vn = nw.lat, vs = se.lat, vw = nw.lng, ve = se.lng, vis = [], i, k;
     for (i = 0; i < items.length; i++) { var bb = items[i].bb; if (bb[2] < vs || bb[0] > vn || bb[3] < vw || bb[1] > ve) continue; vis.push(items[i]); }
+    if (opt.colors && HP.warna && vis.length < 1500) drawColors(vis, w, h);
+    if (marked.length) { ctx.lineJoin = 'round'; for (i = 0; i < vis.length; i++) if (marked.indexOf(vis[i].b) >= 0) { pathOf(vis[i]); ctx.fillStyle = 'rgba(37,99,235,.42)'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = '#1D4ED8'; ctx.lineWidth = 3; ctx.stroke(); } }
+    drawSel();
+    if (z < MINZ) return;
     if (hl) { var hp = hl.p, hs = map.latLngToContainerPoint([hp[0], hp[1]]), kq; ctx.beginPath(); ctx.moveTo(hs.x, hs.y); for (kq = 2; kq < hp.length; kq += 2) { hs = map.latLngToContainerPoint([hp[kq], hp[kq + 1]]); ctx.lineTo(hs.x, hs.y); } ctx.closePath(); ctx.lineJoin = 'round'; ctx.strokeStyle = '#000'; ctx.lineWidth = 6; ctx.stroke(); ctx.strokeStyle = '#F5C518'; ctx.lineWidth = 3.5; ctx.stroke(); }
     if (opt.outline) {
       ctx.beginPath();
@@ -86,6 +119,8 @@
     set: function (blocks) { prep(blocks); schedule(); },
     flash: function (blk) { var it = null; for (var i = 0; i < items.length; i++) if (items[i].b === blk) { it = items[i]; break; } if (!it) return; hl = it; clearTimeout(hlT); hlT = setTimeout(function () { hl = null; schedule(); }, 8000); map.fitBounds([[it.bb[0], it.bb[1]], [it.bb[2], it.bb[3]]], { padding: [60, 60], maxZoom: 19 }); schedule(); },
     select: function (blk) { sel = null; if (blk) for (var i = 0; i < items.length; i++) if (items[i].b === blk) { sel = items[i]; break; } schedule(); },
-    options: function (o) { opt.outline = !!o.outline; opt.labels = o.labels !== false; opt.light = !!o.light; schedule(); }
+    mark: function (arr) { marked = arr || []; schedule(); },
+    refresh: function () { schedule(); },
+    options: function (o) { opt.colors = !!o.colors; opt.outline = !!o.outline; opt.labels = o.labels !== false; opt.light = !!o.light; schedule(); }
   };
 })();

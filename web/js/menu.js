@@ -45,13 +45,13 @@
   // ---------- editor daftar ----------
   function itemText(k, it) { return k === 'herb' ? it.n + ' (' + it.sat + ')' : it; }
   function openList(k) {
-    var d = document.createElement('div'); d.className = 'cfm bpf'; document.body.appendChild(d);
-    function draw() {
-      var arr = D.lists[k], h = HP.ttl('b', LBL[k], 'MNU.LST.' + KODE[k], 'Menu › Daftar pilihan › ' + LBL[k]) + '<div class="lyl lst">';
+    var d = document.createElement('div'); d.className = 'cfm bpf lp'; document.body.appendChild(d);
+    function draw(keep) {
+      var o = d.querySelector('.pb'), sc = o ? o.scrollTop : 0, arr = D.lists[k], h = '<div class="ph">' + HP.ttl('b', LBL[k], 'MNU.LST.' + KODE[k], 'Menu › Daftar pilihan › ' + LBL[k]).replace('<b ', '<h3 ').replace('</b>', '</h3>') + '</div><div class="pb"><div class="lst">';
       if (!arr.length) h += '<div class="muted" style="padding:10px">Belum ada isi. Tambah di bawah.</div>';
       arr.forEach(function (it, i) { h += '<div class="li"><button class="nm" data-r="' + i + '">' + esc(itemText(k, it)) + '</button><button class="x" data-x="' + i + '" aria-label="Hapus">×</button></div>'; });
-      h += '</div><div class="addr">' + (k === 'herb' ? '<input id="liN" placeholder="Nama herbisida"><select id="liS"><option>liter</option><option>kg</option></select>' : '<input id="liN" placeholder="Nama baru">') + '<button class="btn pri" id="liA">Tambah</button></div><div class="row one"><button class="btn pri" data-n="1">Selesai</button></div>';
-      d.innerHTML = '<div>' + h + '</div>';
+      h += '</div></div><div class="pf"><div class="addr">' + (k === 'herb' ? '<input id="liN" placeholder="Nama herbisida"><select id="liS"><option>liter</option><option>kg</option></select>' : '<input id="liN" placeholder="Nama baru">') + '<button class="btn pri" id="liA">Tambah</button></div><button class="btn pri" data-n="1">Selesai</button></div>';
+      d.innerHTML = '<div>' + h + '</div>'; d.querySelector('.pb').scrollTop = keep ? 1e6 : sc;
     }
     draw();
     d.onclick = function (e) {
@@ -61,7 +61,7 @@
         var v = $('liN').value.trim(); if (!v) return;
         var ex = arr.some(function (it) { return (k === 'herb' ? it.n : it).toLowerCase() === v.toLowerCase(); });
         if (ex) { HP.toast('Sudah ada', 2000); return; }
-        arr.push(k === 'herb' ? { n: v, sat: $('liS').value } : v); D.saveLists(); draw(); return;
+        arr.push(k === 'herb' ? { n: v, sat: $('liS').value } : v); D.saveLists(); draw(true); $('liN').focus(); return;
       }
       var x = t.getAttribute && t.getAttribute('data-x'), r = t.getAttribute && t.getAttribute('data-r');
       if (x != null) { if (confirm('Hapus "' + itemText(k, arr[+x]) + '"? Catatan lama tidak berubah.')) { arr.splice(+x, 1); D.saveLists(); draw(); } return; }

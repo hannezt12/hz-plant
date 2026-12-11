@@ -4,6 +4,19 @@
   var HP = window.HP = window.HP || {};
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
+  // ikon Material (24px, isi currentColor)
+  var IC = { menu: 'M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z', edit: 'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 000-1.41l-2.34-2.34a1 1 0 00-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
+    search: 'M15.5 14h-.79l-.28-.27A6.471 6.471 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',
+    locate: 'M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm8.94 3A8.994 8.994 0 0013 3.06V1h-2v2.06A8.994 8.994 0 003.06 11H1v2h2.06A8.994 8.994 0 0011 20.94V23h2v-2.06A8.994 8.994 0 0020.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z',
+    copy: 'M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z',
+    close: 'M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
+    layers: 'M11.99 18.54l-7.37-5.73L3 14.07l9 7 9-7-1.63-1.27-7.38 5.74zM12 16l7.36-5.73L21 9l-9-7-9 7 1.63 1.27L12 16z',
+    del: 'M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z',
+    add: 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z', expand: 'M16.59 8.59L12 13.17 7.41 8.59 6 10l6 6 6-6z', chev: 'M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z',
+    sync: 'M12 6v3l4-4-4-4v3c-4.42 0-8 3.58-8 8 0 1.57.46 3.03 1.24 4.26L6.7 14.8c-.45-.83-.7-1.79-.7-2.8 0-3.31 2.69-6 6-6zm6.76 1.74L17.3 9.2c.44.84.7 1.79.7 2.8 0 3.31-2.69 6-6 6v-3l-4 4 4 4v-3c4.42 0 8-3.58 8-8 0-1.57-.46-3.03-1.24-4.26z' };
+  HP.ic = function (n, sz) { sz = sz || 24; return '<svg width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="' + IC[n] + '"/></svg>'; };
+  Array.prototype.forEach.call(document.querySelectorAll('[data-ic]'), function (e) { e.insertAdjacentHTML('afterbegin', HP.ic(e.getAttribute('data-ic'), e.id === 'bLoc' ? 28 : 24)); });
+
   // judul panel: tap judul = tampil kode + nama jalur panel (untuk komunikasi)
   HP.ttl = function (tag, text, kode, path) { return '<' + tag + ' class="pt" data-kode="' + esc(kode) + '" data-path="' + esc(path) + '">' + esc(text) + '</' + tag + '>'; };
   HP.tag = function (el, kode, path) { if (el) { el.classList.add('pt'); el.setAttribute('data-kode', kode); el.setAttribute('data-path', path); } };
@@ -21,15 +34,22 @@
   document.getElementById('kodeX').onclick = function () { document.getElementById('kode').hidden = true; };
   // tampil seperti app native: tanpa menu tekan-lama bawaan web (kolom isian tetap bisa disalin/tempel)
   document.addEventListener('contextmenu', function (e) { var n = e.target.tagName; if (n !== 'INPUT' && n !== 'TEXTAREA') e.preventDefault(); });
-  // keyboard: angkat panel setinggi keyboard + gulir kolom aktif ke tengah
-  var vv = window.visualViewport;
+  // keyboard: panel naik setinggi keyboard; kolom aktif digulir DI DALAM panel saja (bukan scrollIntoView: itu menggeser seluruh halaman)
+  var vv = window.visualViewport, kbT = 0;
+  function reveal(el) {
+    var pn = el.closest && el.closest('.pb, .lst, #sheet, .cfm>div'); if (!pn) return;
+    var r = el.getBoundingClientRect(), q = pn.getBoundingClientRect();
+    if (r.top < q.top + 8 || r.bottom > q.bottom - 8) pn.scrollTop += (r.top + r.bottom) / 2 - (q.top + q.bottom) / 2;
+  }
+  function noScroll() { if (window.scrollY || window.scrollX) window.scrollTo(0, 0); document.documentElement.scrollTop = 0; document.body.scrollTop = 0; }
   function kb() {
     var h = vv ? Math.max(0, Math.round(document.documentElement.clientHeight - vv.height - vv.offsetTop)) : 0;
-    document.documentElement.style.setProperty('--kb', h + 'px');
-    var a = document.activeElement; if (h > 0 && a && /INPUT|SELECT|TEXTAREA/.test(a.tagName) && a.scrollIntoView) setTimeout(function () { a.scrollIntoView({ block: 'center' }); }, 60);
+    document.documentElement.style.setProperty('--kb', h + 'px'); noScroll();
+    var a = document.activeElement; if (h > 0 && a && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) reveal(a);
   }
-  if (vv) { vv.addEventListener('resize', kb); vv.addEventListener('scroll', kb); }
-  document.addEventListener('focusin', function (e) { if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) setTimeout(function () { kb(); if (e.target.scrollIntoView) e.target.scrollIntoView({ block: 'center' }); }, 350); });
+  if (vv) vv.addEventListener('resize', function () { clearTimeout(kbT); kbT = setTimeout(kb, 80); });
+  window.addEventListener('scroll', noScroll, true);
+  document.addEventListener('focusin', function (e) { if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) setTimeout(function () { kb(); reveal(e.target); }, 350); });
 
   // pratinjau zoom: tombol - + Pas, geser dengan jari, cubit dua jari. render(lebarPx) -> Promise<canvas>
   HP.zvHtml = function () {

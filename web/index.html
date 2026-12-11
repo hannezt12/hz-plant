@@ -10,13 +10,13 @@
 <body>
 <div id="map"></div>
 <div id="top">
-  <button id="bMenu" class="ib" aria-label="Menu">☰</button>
-  <button id="bMode" class="mode" aria-label="Ganti mode peta"><span id="mLbl">Peta</span><span aria-hidden="true">⇄</span></button>
-  <button id="bInput" class="ib" aria-label="Input pekerjaan"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l1-4L16.5 4.5a2 2 0 013 3L8 19z"/></svg></button>
-  <button id="bSearch" class="ib" aria-label="Cari nomor blok"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button>
+  <button id="bMenu" class="ib" aria-label="Menu" data-ic="menu"></button>
+  <button id="bMode" class="mode" aria-label="Ganti mode peta"><span id="mLbl">Peta</span><span data-ic="layers" aria-hidden="true"></span></button>
+  <button id="bInput" class="ib" aria-label="Input pekerjaan" data-ic="edit"></button>
+  <button id="bSearch" class="ib" aria-label="Cari nomor blok" data-ic="search"></button>
 </div>
 <div id="sr" hidden><input id="srI" placeholder="Nomor blok" autocomplete="off" autocapitalize="characters"><div id="srL"></div></div>
-<button id="bLoc" class="loc" aria-label="Lokasi saya"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/></svg></button>
+<button id="bLoc" class="loc" aria-label="Lokasi saya" data-ic="locate"></button>
 <div id="bg" hidden><span id="bgT"></span><div class="bar"><i id="bgBar"></i></div><button id="bgX">Batal</button></div>
 <div id="empty" hidden>
   <b>Belum ada data blok</b>
@@ -26,11 +26,11 @@
 <aside id="drawer" hidden>
   <h1>HZ Plant</h1>
   <div class="dsc">
-  <button class="m" id="mLst"><span>Daftar pilihan</span><span id="mLstA">›</span></button>
+  <button class="m" id="mLst"><span>Daftar pilihan</span><span id="mLstA" data-ic="chev"></span></button>
   <div id="lstBox" hidden></div>
-  <button class="m" id="mTpl"><span>Tampilan peta</span><span id="mTplA">›</span></button>
+  <button class="m" id="mTpl"><span>Tampilan peta</span><span id="mTplA" data-ic="chev"></span></button>
   <div id="tplBox" hidden></div>
-  <button class="m" id="mPdf"><span>Peta PDF</span><span id="mPdfA">›</span></button>
+  <button class="m" id="mPdf"><span>Peta PDF</span><span id="mPdfA" data-ic="chev"></span></button>
   <div id="acc" hidden>
     <button class="m sub" id="aPasang"><span>Pasang atau ganti PDF</span></button>
     <button class="m sub" id="aBlok"><span>Buat blok dari PDF</span></button>
@@ -38,17 +38,17 @@
     <button class="m sub red" id="aHapus"><span>Hapus peta PDF</span></button>
   </div>
   <h2>Data</h2>
-  <button class="m" id="mImp"><span>Import blok (hztrip)</span><span>›</span></button>
+  <button class="m" id="mImp"><span>Import blok (hztrip)</span><span data-ic="chev"></span></button>
   <div id="info" class="note"></div>
-  <button class="m" id="mClr"><span>Hapus semua data</span><span>›</span></button>
+  <button class="m" id="mClr"><span>Hapus semua data</span><span data-ic="chev"></span></button>
   </div>
-    <div class="note ctr">Versi 0.6.1</div>
+    <div class="note ctr">Versi 0.7.0</div>
   <div class="note ctr">app by : Yohanes div2</div>
 </aside>
 <div id="sheet" hidden></div>
 <div id="busy" hidden><div><b id="busyT"></b><div id="busyM" class="note"></div><div class="bar"><i id="busyBar"></i></div><button class="btn sec" id="busyX" hidden>Batal</button></div></div>
 <div id="toast" hidden></div>
-<div id="kode" hidden><span id="kodeT"></span><button id="kodeC" aria-label="Salin"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/></svg></button><button id="kodeX" aria-label="Tutup">×</button></div>
+<div id="kode" hidden><span id="kodeT"></span><button id="kodeC" aria-label="Salin" data-ic="copy"></button><button id="kodeX" aria-label="Tutup" data-ic="close"></button></div>
 <input type="file" id="filePdf" accept=".pdf,application/pdf" hidden>
 <input type="file" id="file" accept=".hzblok,.zip,application/zip,application/octet-stream" multiple hidden>
 <script src="vendor/leaflet.js"></script>
@@ -61,6 +61,7 @@
 <script src="js/impor.js"></script>
 <script src="js/data.js"></script>
 <script src="js/menu.js"></script>
+<script src="js/warna.js"></script>
 <script src="js/input.js"></script>
 <script src="js/app.js"></script>
 </body>

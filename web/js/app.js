@@ -1,4 +1,4 @@
-/* HZ Plant v0.6.1 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
+/* HZ Plant v0.7.0 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
 (function () {
   'use strict';
   function $(i) { return document.getElementById(i); }
@@ -8,7 +8,7 @@
   // ---------- penyimpanan (IndexedDB) ----------
   var HP = window.HP = window.HP || {}, db;
   HP.$ = $; HP.sheetOpen = false; HP.blocks = function () { return S.blocks; };
-  HP.redraw = function () { if (map) { HP.blokmap.set(S.blocks); } };
+  HP.redraw = function () { if (HP.warna) HP.warna.build(); if (map) HP.blokmap.refresh(); };
   HP.blok = { importObj: function (o) { return importObj(o); } };
   HP.busy = function (on, title, msg, pct, onCancel) {
     var b = $('busy'); b.hidden = !on; if (!on) return;
@@ -113,17 +113,19 @@
     var bnd = null;
     if (mode === 'peta' && hasPdf) { bnd = HP.pdf.bounds(); pdfLayer = HP.pdf.layer().addTo(map); }
     // Satelit: hanya nomor blok (garis tidak digambar). Peta + PDF: PDF sudah memuat garis dan nomor. Peta tanpa PDF: garis + nomor.
-    HP.blokmap.options({ outline: mode === 'peta' && !hasPdf, labels: !(mode === 'peta' && hasPdf), light: mode === 'peta' });
-    // Peta: PDF paling kecil seukuran layar, geser dibatasi margin 10%
+    HP.blokmap.options({ colors: mode === 'peta', outline: mode === 'peta' && !hasPdf, labels: !(mode === 'peta' && hasPdf), light: mode === 'peta' });
+    // Peta: blok terluar memakai 80% layar (sisa kertas 20%); tidak bisa dikecilkan lagi; geser dibatasi cangkang blok + 20%
+    var fitB = null;
     if (bnd) {
-      var mz = map.getBoundsZoom(bnd, false);
+      if (has) fitB = L.latLngBounds(bbox([].concat.apply([], S.blocks.map(function (b) { return b.pts; })))).pad(0.125); else fitB = bnd;
+      var zs = map.options.zoomSnap; map.options.zoomSnap = 0; var mz = map.getBoundsZoom(fitB, false); map.options.zoomSnap = zs;
       map.setMinZoom(mz);
       if (has && HP.batas.on(map, S.blocks)) map.setMaxBounds(null);
       else { map.setMaxBounds(bnd.pad(0.2)); map.options.maxBoundsViscosity = 1.0; }
       if (map.getZoom() < mz) map.setZoom(mz, { animate: false });
     } else { HP.batas.off(); map.setMinZoom(2); map.setMaxBounds(null); }
     if (fit && (has || bnd)) {
-      if (bnd) map.fitBounds(bnd, { animate: false });
+      if (bnd) map.setView(fitB.getCenter(), map.getMinZoom(), { animate: false });
       else if (has) map.fitBounds(bbox([].concat.apply([], S.blocks.map(function (b) { return b.pts; }))), { animate: false, padding: [30, 30] });
     }
   }
@@ -146,7 +148,7 @@
   function hist(b) {
     var D = HP.D, r = D.worksOf(b.name); if (!r.length) return '';
     return '<div class="hist">' + r.slice(0, 20).map(function (x) {
-      var w = x.w; return '<div class="hi"><span>' + D.dmy(w.tgl) + ' \u00B7 ' + esc(D.katName(w.kat)) + ' \u00B7 ' + (w.cara === 'manual' ? 'Manual' : w.cara === 'mekanis' ? 'Mekanis' : 'Tanpa') + ' \u00B7 ' + (w.jenis === 'rcn' ? 'Rencana' : 'Dikerjakan') + ' \u00B7 ' + D.fmt(x.b.ha) + ' ha</span><button class="x" data-wx="' + w.id + '" aria-label="Hapus">\u00D7</button></div>';
+      var w = x.w; return '<div class="hi"><span>' + D.dmy(w.tgl) + ' \u00B7 ' + esc(D.katName(w.kat)) + ' \u00B7 ' + (w.cara === 'manual' ? 'Manual' : w.cara === 'mekanis' ? 'Mekanis' : 'Tanpa') + ' \u00B7 ' + (w.jenis === 'rcn' ? 'Rencana' : 'Dikerjakan') + ' \u00B7 ' + D.fmt(x.b.ha) + ' ha</span><button class="x" data-wx="' + w.id + '" aria-label="Hapus">' + HP.ic('del') + '</button></div>';
     }).join('') + '</div>';
   }
   function openSheet(b) {
@@ -176,10 +178,10 @@
     $('mImp').onclick = function () { drawer(false); $('file').click(); };
     $('file').onchange = function () { var f = this.files; if (f && f.length) importFiles(f).then(function () { $('file').value = ''; }); };
     $('bInput').onclick = function () { if (!S.blocks.length) { toast('Impor blok dulu'); return; } HP.input.open('krj'); };
-    function acc(btn, box, arr) { $(btn).onclick = function () { var o = $(box).hidden; $(box).hidden = !o; $(arr).textContent = o ? '\u2304' : '\u203A'; }; }
+    function acc(btn, box, arr) { $(btn).onclick = function () { var o = $(box).hidden; $(box).hidden = !o; $(arr).innerHTML = HP.ic(o ? 'expand' : 'chev'); }; }
     acc('mLst', 'lstBox', 'mLstA'); acc('mTpl', 'tplBox', 'mTplA');
     HP.tag($('drawer').querySelector('h1'), 'MNU', 'Menu'); HP.tag($('busyT'), 'PRG', 'Proses'); HP.tag($('bgT'), 'PRG.LAT', 'Proses latar');
-    $('mPdf').onclick = function () { var o = $('acc').hidden; $('acc').hidden = !o; $('mPdfA').textContent = o ? '⌄' : '›'; if (o) accInfo(); };
+    $('mPdf').onclick = function () { var o = $('acc').hidden; $('acc').hidden = !o; $('mPdfA').innerHTML = HP.ic(o ? 'expand' : 'chev'); if (o) accInfo(); };
     $('aPasang').onclick = function () { drawer(false); HP.choosePdf().then(function (f) { if (f) HP.impor.pdf(f); }); };
     $('aBlok').onclick = function () { drawer(false); HP.blokpdf.start(); };
     $('aHapus').onclick = function () { if (!HP.pdf.has()) { toast('Belum ada peta PDF'); return; } if (!confirm('Hapus peta PDF dari ponsel? Blok tidak ikut terhapus.')) return; Promise.all([HP.pdf.remove(), HP.pdfsrc.clear()]).then(function () { drawAll(false); accInfo(); toast('Peta PDF dihapus'); }); };
@@ -200,7 +202,7 @@
       map.locate({ setView: true, maxZoom: 18 });
     };
     idb().then(function () { return Promise.all([kget('blocks'), HP.pdf.ready, HP.D.load()]); }).then(function (r) {
-      HP.menu.build();
+      HP.menu.build(); HP.warna.build();
       if (r[0]) { S.blocks = r[0].blocks || []; S.master = r[0].master || null; }
       drawAll(true); HP.impor.pending();
     }).catch(function (e) { toast('Gagal memuat data: ' + (e && e.message || e)); });
