@@ -13,6 +13,7 @@
     layers: 'M11.99 18.54l-7.37-5.73L3 14.07l9 7 9-7-1.63-1.27-7.38 5.74zM12 16l7.36-5.73L21 9l-9-7-9 7 1.63 1.27L12 16z',
     del: 'M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z',
     add: 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z', expand: 'M16.59 8.59L12 13.17 7.41 8.59 6 10l6 6 6-6z', chev: 'M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z',
+    history: 'M13 3a9 9 0 00-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0013 21a9 9 0 000-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z', edit2: '',
     sync: 'M12 6v3l4-4-4-4v3c-4.42 0-8 3.58-8 8 0 1.57.46 3.03 1.24 4.26L6.7 14.8c-.45-.83-.7-1.79-.7-2.8 0-3.31 2.69-6 6-6zm6.76 1.74L17.3 9.2c.44.84.7 1.79.7 2.8 0 3.31-2.69 6-6 6v-3l-4 4 4 4v-3c4.42 0 8-3.58 8-8 0-1.57-.46-3.03-1.24-4.26z' };
   HP.ic = function (n, sz) { sz = sz || 24; return '<svg width="' + sz + '" height="' + sz + '" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="' + IC[n] + '"/></svg>'; };
   Array.prototype.forEach.call(document.querySelectorAll('[data-ic]'), function (e) { e.insertAdjacentHTML('afterbegin', HP.ic(e.getAttribute('data-ic'), e.id === 'bLoc' ? 28 : 24)); });
@@ -51,6 +52,14 @@
   window.addEventListener('scroll', noScroll, true);
   document.addEventListener('focusin', function (e) { if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) setTimeout(function () { kb(); reveal(e.target); }, 350); });
 
+  // dialog: judul (kode + jalur), isi html, tombol -> Promise(nilai)
+  HP.dlg = function (title, kode, path, html, btns) {
+    return new Promise(function (res) {
+      var d = document.createElement('div'); d.className = 'cfm bpf'; document.body.appendChild(d); HP.sheetOpen = true;
+      d.innerHTML = '<div>' + HP.ttl('b', title, kode, path) + '<div class="dlgb">' + html + '</div>' + btns.map(function (b) { return '<button class="btn ' + (b.c || 'sec') + '" data-v="' + b.v + '">' + b.t + '</button>'; }).join('') + '</div>';
+      d.onclick = function (e) { var t = e.target.closest && e.target.closest('button'); if (!t || !t.hasAttribute('data-v')) return; d.remove(); HP.sheetOpen = false; res(t.getAttribute('data-v')); };
+    });
+  };
   // pratinjau zoom: tombol - + Pas, geser dengan jari, cubit dua jari. render(lebarPx) -> Promise<canvas>
   HP.zvHtml = function () {
     return '<div class="zrow"><button class="btn" data-z="-">−</button><button class="btn" data-z="+">+</button><button class="btn" data-z="0">Pas</button><span class="muted zmsg"></span></div><div class="lyv"><canvas class="lyp" width="300" height="200"></canvas></div>';

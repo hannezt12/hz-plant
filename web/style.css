@@ -119,3 +119,21 @@ body.sat #bSearch{display:flex;align-items:center;justify-content:center}
 .pb .btn:active,.pf .btn:active,.seg button:active{transform:none}
 .addr{padding:0}
 .pb>*{flex-shrink:0}.seg{border-radius:22px}.seg button:first-child{border-radius:22px 0 0 22px}.seg button:last-child{border-radius:0 22px 22px 0}
+
+.inp .g3f,.pf .g3f{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.btn.dng{background:#fff;color:#B91C1C;border:1px solid #B91C1C}
+.hist{max-height:34vh;overflow-y:auto}
+.hist .hi .ep{width:40px;height:40px;border:0;background:transparent;color:#111827;flex:none;display:flex;align-items:center;justify-content:center;padding:0}
+
+#bLost{position:relative;margin-left:auto}#bLost[hidden]{display:none}#bLost:not([hidden])+#bInput{margin-left:0}
+#bLostN{position:absolute;top:2px;right:2px;min-width:18px;height:18px;border-radius:9px;background:#DC2626;color:#fff;font:700 11px/18px Roboto,Arial,sans-serif;text-align:center;font-style:normal;padding:0 4px}
+.phr{display:flex;align-items:center;gap:4px}.phr h3{flex:1;margin:0}.ab.ghost{background:transparent;color:#111827}
+.srb{flex:none;padding:8px 16px;border-bottom:1px solid #E5E7EB}.srb input{width:100%;height:44px;border:1px solid #6B7280;border-radius:8px;padding:0 10px;font-size:15px;font-family:inherit;color:#111827;background:#fff}
+.lgm{background:#F3F4F6;border-radius:8px;margin-top:4px}.lgm small{color:#6B7280}
+.lg .le{border-bottom:1px solid #E5E7EB;padding:6px 2px;font-size:13px;color:#111827}.lg .le i{font-style:normal;color:#1D4ED8;font-weight:600}.lg .le div{color:#374151;word-break:break-word;margin-top:2px}
+.seg.s3{grid-template-columns:repeat(3,minmax(0,1fr))}.seg.s3 button:nth-child(2){border-radius:0}
+.hi.lo{border-bottom:1px solid #E5E7EB;font-size:13px;display:flex}.hi.lo span{padding:6px 0}
+
+.dlgb{font-size:14px;color:#111827;max-height:50vh;overflow-y:auto;padding:6px 0}.dlgb p{margin:6px 0}.warn{color:#B91C1C;font-weight:600}
+.cfm .btn.dng{border:1px solid #B91C1C;background:#fff;color:#B91C1C}
+#toast{pointer-events:none}

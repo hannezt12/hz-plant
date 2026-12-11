@@ -10,6 +10,7 @@
   }
   function calc(blk) {
     var D = HP.D, recs = idx[blk.name]; if (!recs) return null;
+    var from = D.cycleFrom(blk.name); if (from) recs = recs.filter(function (x) { return x.w.tgl >= from; }); if (!recs.length) return null;
     var st = D.set.stage, S = -1, i, r, now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     var o = { fill: null, alpha: 0, hatch: 0, hcol: null, letter: '', bcol: null };
     recs.forEach(function (x) { if (x.w.jenis === 'krj') { var s = STG.indexOf(x.w.kat); if (s > S) S = s; } });

@@ -12,6 +12,7 @@
 <div id="top">
   <button id="bMenu" class="ib" aria-label="Menu" data-ic="menu"></button>
   <button id="bMode" class="mode" aria-label="Ganti mode peta"><span id="mLbl">Peta</span><span data-ic="layers" aria-hidden="true"></span></button>
+  <button id="bLost" class="ib" aria-label="Riwayat tanpa blok" hidden><span data-ic="history" style="display:flex"></span><i id="bLostN">0</i></button>
   <button id="bInput" class="ib" aria-label="Input pekerjaan" data-ic="edit"></button>
   <button id="bSearch" class="ib" aria-label="Cari nomor blok" data-ic="search"></button>
 </div>
@@ -26,6 +27,8 @@
 <aside id="drawer" hidden>
   <h1>HZ Plant</h1>
   <div class="dsc">
+  <button class="m" id="mSts"><span>Status tanaman</span><span data-ic="chev"></span></button>
+  <button class="m" id="mLog"><span>Log aktivitas</span><span data-ic="chev"></span></button>
   <button class="m" id="mLst"><span>Daftar pilihan</span><span id="mLstA" data-ic="chev"></span></button>
   <div id="lstBox" hidden></div>
   <button class="m" id="mTpl"><span>Tampilan peta</span><span id="mTplA" data-ic="chev"></span></button>
@@ -34,6 +37,7 @@
   <div id="acc" hidden>
     <button class="m sub" id="aPasang"><span>Pasang atau ganti PDF</span></button>
     <button class="m sub" id="aBlok"><span>Buat blok dari PDF</span></button>
+    <button class="m sub" id="aLuas"><span>Ambil luas dari PDF</span></button>
     <div class="note" id="aInfo"></div>
     <button class="m sub red" id="aHapus"><span>Hapus peta PDF</span></button>
   </div>
@@ -42,7 +46,7 @@
   <div id="info" class="note"></div>
   <button class="m" id="mClr"><span>Hapus semua data</span><span data-ic="chev"></span></button>
   </div>
-    <div class="note ctr">Versi 0.7.0</div>
+    <div class="note ctr">Versi 0.7.1</div>
   <div class="note ctr">app by : Yohanes div2</div>
 </aside>
 <div id="sheet" hidden></div>
@@ -50,7 +54,7 @@
 <div id="toast" hidden></div>
 <div id="kode" hidden><span id="kodeT"></span><button id="kodeC" aria-label="Salin" data-ic="copy"></button><button id="kodeX" aria-label="Tutup" data-ic="close"></button></div>
 <input type="file" id="filePdf" accept=".pdf,application/pdf" hidden>
-<input type="file" id="file" accept=".hzblok,.zip,application/zip,application/octet-stream" multiple hidden>
+<input type="file" id="file" accept=".hzblok,.zip,.geojson,.json,application/zip,application/geo+json,application/json,application/octet-stream" multiple hidden>
 <script src="vendor/leaflet.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/tiles.js"></script>
@@ -63,6 +67,8 @@
 <script src="js/menu.js"></script>
 <script src="js/warna.js"></script>
 <script src="js/input.js"></script>
+<script src="js/status.js"></script>
+<script src="js/halaman.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

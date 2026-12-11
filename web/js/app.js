@@ -1,4 +1,4 @@
-/* HZ Plant v0.7.0 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
+/* HZ Plant v0.7.1 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
 (function () {
   'use strict';
   function $(i) { return document.getElementById(i); }
@@ -9,7 +9,7 @@
   var HP = window.HP = window.HP || {}, db;
   HP.$ = $; HP.sheetOpen = false; HP.blocks = function () { return S.blocks; };
   HP.redraw = function () { if (HP.warna) HP.warna.build(); if (map) HP.blokmap.refresh(); };
-  HP.blok = { importObj: function (o) { return importObj(o); } };
+  HP.blok = { importObj: function (o, op) { return importObj(o, op); }, save: function () { return saveBlocks(); } };
   HP.busy = function (on, title, msg, pct, onCancel) {
     var b = $('busy'); b.hidden = !on; if (!on) return;
     $('busyT').textContent = title || 'Memproses...'; $('busyM').textContent = msg || ''; $('busyBar').style.width = Math.round((pct || 0) * 100) + '%';
@@ -63,29 +63,75 @@
   }
 
   // ---------- impor ----------
+  function geoToObj(g) {
+    var feats = g.type === 'FeatureCollection' ? g.features : g.type === 'Feature' ? [g] : [], out = [], keys = {}, noName = [];
+    var NK = ['name', 'Name', 'NAME', 'nama', 'Nama', 'NAMA', 'blok', 'Blok', 'BLOK', 'no_blok', 'NO_BLOK', 'label', 'Label', 'id', 'ID'];
+    (feats || []).forEach(function (f) {
+      if (!f || !f.geometry) return;
+      var polys = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : [], best = null, ba = -1;
+      polys.forEach(function (pg) { var r = pg && pg[0]; if (!r || r.length < 4) return; var pts = r.map(function (c) { return [c[1], c[0]]; }); if (pts.length > 1 && pts[0][0] === pts[pts.length - 1][0] && pts[0][1] === pts[pts.length - 1][1]) pts.pop(); if (pts.length < 3) return; var a = areaHa(pts); if (a > ba) { ba = a; best = pts; } });
+      if (!best) return;
+      var pr = f.properties || {}; Object.keys(pr).forEach(function (k) { keys[k] = 1; });
+      out.push({ pr: pr, pts: best });
+    });
+    return { out: out, keys: Object.keys(keys), NK: NK };
+  }
+  function geoImport(g, op) {
+    var r = geoToObj(g); if (!r.out.length) throw new Error('GeoJSON tidak berisi poligon blok');
+    var nm = null; r.NK.forEach(function (k) { if (!nm && r.keys.indexOf(k) >= 0) nm = k; });
+    if (!nm) r.keys.forEach(function (k) { if (!nm && /name|nama|blok|block|label/i.test(k)) nm = k; });
+    var go = function (key) {
+      var blocks = []; r.out.forEach(function (x) { var n = x.pr[key]; if (n == null || String(n).trim() === '') return; blocks.push({ name: String(n).trim(), pts: x.pts }); });
+      if (!blocks.length) throw new Error('Tidak ada nama blok pada properti "' + key + '"');
+      return importObj({ hzblok: 1, app: 'GeoJSON', blocks: blocks }, op);
+    };
+    if (nm) return go(nm);
+    var ks = r.keys.slice(0, 6); if (!ks.length) throw new Error('GeoJSON tanpa properti nama blok');
+    return HP.dlg('Pilih properti nama blok', 'IMP.GJ', 'Menu \u203A Import blok (hztrip) \u203A Pilih properti nama blok', '<p>Properti mana yang berisi nomor blok? Contoh isi: ' + esc(ks.map(function (k) { return k + '=' + String(r.out[0].pr[k]); }).join('; ')) + '</p>', ks.map(function (k) { return { t: esc(k), v: k }; }).concat([{ t: 'Batal', v: '' }])).then(function (k) { return k ? go(k) : false; });
+  }
   function importHzblok(u8) {
     var isZip = u8.length > 3 && u8[0] === 0x50 && u8[1] === 0x4B;
-    return (isZip ? zipRead(u8, /\.hzblok$/i) : Promise.resolve(u8)).then(function (b) {
-      if (!b) throw new Error('Tidak ada berkas .hzblok di dalamnya');
+    return (isZip ? zipRead(u8, /\.(hzblok|geojson|json)$/i) : Promise.resolve(u8)).then(function (b) {
+      if (!b) throw new Error('Tidak ada berkas data blok (.hzblok / .geojson) di dalamnya');
       var d; try { d = JSON.parse(new TextDecoder().decode(b)); } catch (e) { throw new Error('Bukan berkas data blok'); }
-      if (!d || d.hzblok !== 1 || !Array.isArray(d.blocks)) throw new Error('Bukan berkas data blok HZ Trip');
+      if (d && d.type && /^(FeatureCollection|Feature)$/.test(d.type)) return geoImport(d);
+      if (!d || d.hzblok !== 1 || !Array.isArray(d.blocks)) throw new Error('Bukan berkas .hzblok HZ Trip atau GeoJSON');
       return importObj(d);
     });
   }
-  function importObj(d) {
+  // gabung blok ke data: nama sama diperbarui (bentuk; luas PDF dipertahankan), nama baru ditambahkan.
+  // Blok lama yang tidak ada di berkas: ditanyakan (kecuali op.noLost); riwayatnya tetap tersimpan.
+  function importObj(d, op) {
+    op = op || {};
     return Promise.resolve().then(function () {
-      var have = {}, add = 0, upd = 0;
+      var have = {}, add = [], upd = [], seen = {}, i;
       S.blocks.forEach(function (x) { have[nk(x.name)] = x; });
       d.blocks.forEach(function (x) {
         if (!x || !x.name || !x.pts || x.pts.length < 3) return;
-        var o = have[nk(x.name)];
-        if (o) { o.pts = x.pts; o.ha = +areaHa(x.pts).toFixed(2); upd++; return; }
-        var nb = { name: String(x.name).trim(), pts: x.pts, ha: +areaHa(x.pts).toFixed(2), st: '', bln: '' };
-        S.blocks.push(nb); have[nk(nb.name)] = nb; add++;
+        var k = nk(x.name), o = have[k]; seen[k] = 1;
+        if (o) { upd.push([o, x]); return; }
+        add.push(x);
       });
-      if (d.master && d.master.pts && d.master.pts.length >= 3) S.master = { name: d.master.name || 'Master', pts: d.master.pts };
-      S.blocks.sort(nat);
-      return saveBlocks().then(function () { drawAll(true); toast(add + ' blok baru' + (upd ? ', ' + upd + ' diperbarui' : '')); return true; });
+      var lost = op.noLost ? [] : S.blocks.filter(function (x) { return !seen[nk(x.name)]; });
+      var recs = 0; if (lost.length) { var ln = {}; lost.forEach(function (x) { ln[x.name] = 1; }); HP.D.works.forEach(function (w) { w.blok.forEach(function (b) { if (ln[b.name]) recs++; }); }); }
+      function names(a, f) { return esc(a.slice(0, 8).map(f).join(', ')) + (a.length > 8 ? ', \u2026' : ''); }
+      var h = '<p>Blok baru: <b>' + add.length + '</b>' + (add.length ? ' (' + names(add, function (x) { return x.name; }) + ')' : '') + '<br>Diperbarui: <b>' + upd.length + '</b></p>';
+      if (lost.length) {
+        h += '<p>Tidak ada di berkas: <b>' + lost.length + '</b> blok (' + names(lost, function (x) { return x.name; }) + '). Catatan pekerjaannya: ' + recs + ' (tetap tersimpan, tampil di Riwayat tanpa blok).</p>';
+        if (S.blocks.length && lost.length > S.blocks.length * 0.5) h += '<p class="warn">Berkas ini memuat hanya sebagian blok? Bila ya, jangan hapus.</p>';
+      }
+      var btns = lost.length ? [{ t: 'Simpan saja', v: 'ok', c: 'pri' }, { t: 'Simpan dan hapus ' + lost.length + ' blok lama', v: 'del', c: 'dng' }, { t: 'Batal', v: 'no' }] : [{ t: 'Simpan', v: 'ok', c: 'pri' }, { t: 'Batal', v: 'no' }];
+      var ask = (lost.length || !op.quiet) ? HP.dlg('Ringkasan import blok', 'IMP', 'Menu \u203A Import blok (hztrip)', h, btns) : Promise.resolve('ok');
+      return ask.then(function (v) {
+        if (v !== 'ok' && v !== 'del') return false;
+        upd.forEach(function (p) { p[0].pts = p[1].pts; if (p[0].hs !== 'pdf') p[0].ha = +areaHa(p[1].pts).toFixed(2); if (p[1].ha > 0) { p[0].ha = +(+p[1].ha).toFixed(2); p[0].hs = 'pdf'; } });
+        add.forEach(function (x) { var pd = x.ha > 0; S.blocks.push({ name: String(x.name).trim(), pts: x.pts, ha: pd ? +(+x.ha).toFixed(2) : +areaHa(x.pts).toFixed(2), hs: pd ? 'pdf' : '', st: '', bln: '' }); });
+        if (v === 'del') { var gone = {}; lost.forEach(function (x) { gone[x.name] = 1; }); S.blocks = S.blocks.filter(function (x) { return !gone[x.name]; }); }
+        if (d.master && d.master.pts && d.master.pts.length >= 3) S.master = { name: d.master.name || 'Master', pts: d.master.pts };
+        S.blocks.sort(nat);
+        HP.D.logAdd('Import blok', add.length + ' baru, ' + upd.length + ' diperbarui' + (v === 'del' ? ', ' + lost.length + ' blok lama dihapus (' + recs + ' catatan tetap tersimpan)' : '') + ' \u00B7 sumber ' + (d.app || 'berkas'), add.map(function (x) { return x.name; }).concat(v === 'del' ? lost.map(function (x) { return x.name; }) : []).slice(0, 80));
+        return saveBlocks().then(function () { drawAll(true); HP.warna.build(); refreshLost(); toast(add.length + ' blok baru' + (upd.length ? ', ' + upd.length + ' diperbarui' : '') + (v === 'del' ? ', ' + lost.length + ' dihapus' : '')); return true; });
+      });
     });
   }
   function importFiles(files) {
@@ -144,29 +190,49 @@
   }
 
   // ---------- lembar blok ----------
-  function closeSheet() { $('sheet').hidden = true; HP.blokmap.select(null); }
+  function closeSheet() { $('sheet').hidden = true; HP.sheetBlock = null; HP.blokmap.select(null); }
+  function fmtHa(b) { return (b.hs === 'pdf' ? '' : '~') + String(b.ha).replace('.', ','); }
+  HP.fmtHa = fmtHa;
   function hist(b) {
-    var D = HP.D, r = D.worksOf(b.name); if (!r.length) return '';
-    return '<div class="hist">' + r.slice(0, 20).map(function (x) {
-      var w = x.w; return '<div class="hi"><span>' + D.dmy(w.tgl) + ' \u00B7 ' + esc(D.katName(w.kat)) + ' \u00B7 ' + (w.cara === 'manual' ? 'Manual' : w.cara === 'mekanis' ? 'Mekanis' : 'Tanpa') + ' \u00B7 ' + (w.jenis === 'rcn' ? 'Rencana' : 'Dikerjakan') + ' \u00B7 ' + D.fmt(x.b.ha) + ' ha</span><button class="x" data-wx="' + w.id + '" aria-label="Hapus">' + HP.ic('del') + '</button></div>';
-    }).join('') + '</div>';
+    var D = HP.D, r = D.worksOf(b.name), h = '';
+    h += '<div class="gh">Status tanaman</div><div class="stl"><b>' + esc(D.stText(b.name)) + '</b></div>';
+    var ev = D.statOf(b.name).slice().reverse();
+    if (ev.length) h += '<div class="hist">' + ev.map(function (e) { return '<div class="hi"><span>' + esc(D.statText(e)) + '</span><button class="ep" data-se="' + e.id + '" aria-label="Ubah">' + HP.ic('edit') + '</button></div>'; }).join('') + '</div>';
+    h += '<button class="btn sec" id="shSt">Tanam / Tebang / Status awal</button>';
+    if (r.length) {
+      h += '<div class="gh">Riwayat pekerjaan</div><div class="hist">' + r.slice(0, 40).map(function (x) {
+        var w = x.w; return '<div class="hi"><span>' + D.dmy(w.tgl) + ' \u00B7 ' + esc(D.katName(w.kat)) + ' \u00B7 ' + D.caraName(w.cara) + ' \u00B7 ' + (w.jenis === 'rcn' ? 'Rencana' : 'Dikerjakan') + ' \u00B7 ' + D.fmt(x.b.ha) + ' ha</span><button class="ep" data-we="' + w.id + '" aria-label="Ubah">' + HP.ic('edit') + '</button></div>';
+      }).join('') + '</div>';
+    }
+    return h;
   }
   function openSheet(b) {
     var sh = $('sheet');
-    sh.innerHTML = '<h3>' + esc(b.name) + '</h3><div class="r"><span>Luas</span><span>' + String(b.ha).replace('.', ',') + ' ha</span></div>' +
-      '<div class="g2"><label>Status tanaman<select id="shSt"><option value="">-</option>' + ['PC', 'RC1', 'RC2', 'RC3'].map(function (x) { return '<option' + (b.st === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></label>' +
-      '<label>Bulan tanam / tebang<input type="month" id="shBl" value="' + esc(b.bln || '') + '"></label></div>' +
-      hist(b) + '<div class="g2"><button class="btn sec" id="shX">Tutup</button><button class="btn" id="shY">Simpan</button></div>';
-    sh.hidden = false; HP.blokmap.select(b);
+    sh.innerHTML = '<h3>' + esc(b.name) + '</h3><div class="r"><span>Luas</span><span>' + fmtHa(b) + ' ha</span></div>' + hist(b) + '<button class="btn sec" id="shX">Tutup</button>';
+    sh.hidden = false; HP.blokmap.select(b); sh.scrollTop = 0;
     HP.tag(sh.querySelector('h3'), 'BLK', 'Peta \u203A Blok ' + b.name);
     $('shX').onclick = closeSheet;
-    sh.onclick = function (e) { var x = e.target.getAttribute && e.target.getAttribute('data-wx'); if (!x) return; var w = HP.D.works.filter(function (q) { return q.id === x; })[0]; if (w && confirm('Hapus catatan ini' + (w.blok.length > 1 ? ' (berisi ' + w.blok.length + ' blok)' : '') + '?')) HP.D.delWork(x).then(function () { openSheet(b); HP.redraw(); }); };
-    $('shY').onclick = function () { b.st = $('shSt').value; b.bln = $('shBl').value; saveBlocks().then(function () { closeSheet(); toast('Tersimpan'); }); };
+    $('shSt').onclick = function () { HP.status.open(b.name); };
+    sh.onclick = function (e) {
+      var t = e.target.closest && e.target.closest('button'); if (!t) return;
+      if (t.getAttribute('data-we')) HP.input.edit(t.getAttribute('data-we'), b.name);
+      else if (t.getAttribute('data-se')) HP.status.edit(t.getAttribute('data-se'));
+    };
+    HP.sheetBlock = b;
   }
+  HP.afterWork = function () {
+    HP.redraw(); refreshLost();
+    var sh = $('sheet'); if (!sh.hidden && HP.sheetBlock) openSheet(HP.sheetBlock);
+  };
+  function refreshLost() {
+    var n = HP.D.orphans(S.blocks.map(function (b) { return b.name; })).length;
+    $('bLost').hidden = !n; $('bLostN').textContent = n > 99 ? '99+' : n;
+  }
+  HP.refreshLost = refreshLost;
 
   // ---------- drawer ----------
   function drawer(on) { $('drawer').hidden = !on; $('scrim').hidden = !on; }
-  window.hzBack = function () { if (HP.input.isOpen()) { if (HP.input.picking()) { document.getElementById('pkOk').click(); } else HP.input.close(); return true; } if (!$('sr').hidden) { $('sr').hidden = true; return true; } if (!$('drawer').hidden) { drawer(false); return true; } if (!$('sheet').hidden) { closeSheet(); return true; } return false; };
+  window.hzBack = function () { if (HP.halaman.isOpen()) { HP.halaman.close(); return true; } if (HP.status.isOpen()) { if (HP.status.picking()) document.getElementById('pkOk').click(); else HP.status.close(); return true; } if (HP.input.isOpen()) { if (HP.input.picking()) { document.getElementById('pkOk').click(); } else HP.input.close(); return true; } if (!$('sr').hidden) { $('sr').hidden = true; return true; } if (!$('drawer').hidden) { drawer(false); return true; } if (!$('sheet').hidden) { closeSheet(); return true; } return false; };
 
   function init() {
     map = L.map('map', { zoomControl: false, attributionControl: false, zoomSnap: 0.5, preferCanvas: true, maxZoom: 21, minZoom: 2 }).setView([-4.8, 105.2], 14);
@@ -177,12 +243,16 @@
     $('bMode').onclick = function () { setMode(mode === 'sat' ? 'peta' : 'sat'); };
     $('mImp').onclick = function () { drawer(false); $('file').click(); };
     $('file').onchange = function () { var f = this.files; if (f && f.length) importFiles(f).then(function () { $('file').value = ''; }); };
+    $('mSts').onclick = function () { drawer(false); if (!S.blocks.length) { toast('Impor blok dulu'); return; } HP.status.open(); };
+    $('mLog').onclick = function () { drawer(false); HP.halaman.log(); };
+    $('bLost').onclick = function () { HP.halaman.lost(); };
     $('bInput').onclick = function () { if (!S.blocks.length) { toast('Impor blok dulu'); return; } HP.input.open('krj'); };
     function acc(btn, box, arr) { $(btn).onclick = function () { var o = $(box).hidden; $(box).hidden = !o; $(arr).innerHTML = HP.ic(o ? 'expand' : 'chev'); }; }
     acc('mLst', 'lstBox', 'mLstA'); acc('mTpl', 'tplBox', 'mTplA');
     HP.tag($('drawer').querySelector('h1'), 'MNU', 'Menu'); HP.tag($('busyT'), 'PRG', 'Proses'); HP.tag($('bgT'), 'PRG.LAT', 'Proses latar');
     $('mPdf').onclick = function () { var o = $('acc').hidden; $('acc').hidden = !o; $('mPdfA').innerHTML = HP.ic(o ? 'expand' : 'chev'); if (o) accInfo(); };
     $('aPasang').onclick = function () { drawer(false); HP.choosePdf().then(function (f) { if (f) HP.impor.pdf(f); }); };
+    $('aLuas').onclick = function () { drawer(false); HP.blokpdf.luas(); };
     $('aBlok').onclick = function () { drawer(false); HP.blokpdf.start(); };
     $('aHapus').onclick = function () { if (!HP.pdf.has()) { toast('Belum ada peta PDF'); return; } if (!confirm('Hapus peta PDF dari ponsel? Blok tidak ikut terhapus.')) return; Promise.all([HP.pdf.remove(), HP.pdfsrc.clear()]).then(function () { drawAll(false); accInfo(); toast('Peta PDF dihapus'); }); };
     $('bgX').onclick = function () { HP.impor.cancel(); };
@@ -191,10 +261,15 @@
       var q = this.value.replace(/\s+/g, '').toUpperCase(), r = [];
       if (q) S.blocks.forEach(function (b) { var n = nk(b.name), k = n === q ? 0 : (n.indexOf(q) === 0 ? 1 : (n.indexOf(q) > 0 ? 2 : 9)); if (k < 9) r.push({ b: b, k: k }); });
       r.sort(function (x, y) { return x.k - y.k || nat(x.b, y.b); });
-      $('srL').innerHTML = r.slice(0, 5).map(function (x, i) { return '<button data-i="' + i + '"><span>' + esc(x.b.name) + '</span><span>' + String(x.b.ha).replace('.', ',') + ' ha</span></button>'; }).join('');
+      $('srL').innerHTML = r.slice(0, 5).map(function (x, i) { return '<button data-i="' + i + '"><span>' + esc(x.b.name) + '</span><span>' + fmtHa(x.b) + ' ha</span></button>'; }).join('');
       $('srL').onclick = function (e) { var t = e.target.closest ? e.target.closest('button') : null; if (!t) return; var x = r[+t.getAttribute('data-i')]; if (!x) return; $('sr').hidden = true; HP.blokmap.flash(x.b); };
     };
-    $('mClr').onclick = function () { if (!confirm('Hapus semua blok, peta dan data?')) return; S = { blocks: [], master: null }; Promise.all([kdel('blocks'), HP.pdf.remove(), HP.pdfsrc.clear()]).then(function () { drawer(false); drawAll(false); toast('Data dihapus'); }); };
+    $('mClr').onclick = function () {
+      if (!confirm('Hapus semua blok, peta, catatan pekerjaan dan status tanaman? Log aktivitas tetap disimpan.')) return;
+      var D = HP.D; D.logAdd('Hapus semua data', S.blocks.length + ' blok, ' + D.works.length + ' catatan pekerjaan, ' + D.stat.length + ' status tanaman dihapus', []);
+      S = { blocks: [], master: null }; D.works = []; D.stat = [];
+      Promise.all([kdel('blocks'), D.saveWorks(), D.saveStat(), HP.pdf.remove(), HP.pdfsrc.clear()]).then(function () { drawer(false); drawAll(false); HP.redraw(); refreshLost(); toast('Data dihapus'); });
+    };
     var me;
     $('bLoc').onclick = function () {
       map.once('locationfound', function (e) { if (me) map.removeLayer(me); me = L.circleMarker(e.latlng, { radius: 8, color: '#fff', weight: 3, fillColor: '#2563EB', fillOpacity: 1 }).addTo(map); });
@@ -204,7 +279,9 @@
     idb().then(function () { return Promise.all([kget('blocks'), HP.pdf.ready, HP.D.load()]); }).then(function (r) {
       HP.menu.build(); HP.warna.build();
       if (r[0]) { S.blocks = r[0].blocks || []; S.master = r[0].master || null; }
-      drawAll(true); HP.impor.pending();
+      var mig = false; S.blocks.forEach(function (b) { if (b.st && !HP.D.stat.some(function (e) { return e.blok === b.name; })) { HP.D.addStat(b.name, 'awal', b.bln || HP.D.ymNow(), b.st); mig = true; } if (b.st) { b.st = ''; mig = true; } });
+      if (mig) { HP.D.saveStat(); saveBlocks(); }
+      drawAll(true); HP.warna.build(); refreshLost(); HP.impor.pending();
     }).catch(function (e) { toast('Gagal memuat data: ' + (e && e.message || e)); });
   }
   init();

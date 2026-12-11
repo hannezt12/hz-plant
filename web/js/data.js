@@ -5,16 +5,17 @@
   var MON = ['#1F2937', '#7F1D1D', '#14532D', '#581C87', '#134E4A', '#831843', '#365314', '#7C2D12', '#312E81', '#164E63', '#4A2C0F', '#0F1F4B'];
   function defLists() { return { pengawas: [], vendor: [], driver: [], unitApl: [], unitTgk: [], implKim: [], implNon: [], herb: [], sebab: ['Hujan setelah semprot', 'Dosis kurang', 'Semprotan tidak merata', 'Gulma tahan', 'Air kurang bersih', 'Lainnya'] }; }
   function defSet() { return { border: 4, stage: { pre: '#7B3FE4', spot: '#E0342B', p1: '#1668E3', p2: '#12924A', p3: '#F28C00' }, month: MON.slice() }; }
-  var D = HP.D = { lists: defLists(), set: defSet(), works: [] };
+  var D = HP.D = { lists: defLists(), set: defSet(), works: [], stat: [], log: [] };
   D.defSet = defSet;
 
   D.load = function () {
-    return Promise.all([HP.kv.get('lists'), HP.kv.get('set'), HP.kv.get('works')]).then(function (r) {
+    return Promise.all([HP.kv.get('lists'), HP.kv.get('set'), HP.kv.get('works'), HP.kv.get('stat'), HP.kv.get('log')]).then(function (r) {
       var l = r[0] || {}, k, def = defLists();
       for (k in def) D.lists[k] = Array.isArray(l[k]) ? l[k] : def[k];
       var s = r[1] || {}, ds = defSet();
       D.set = { border: s.border || ds.border, stage: Object.assign({}, ds.stage, s.stage || {}), month: (s.month && s.month.length === 12) ? s.month : ds.month };
       D.works = Array.isArray(r[2]) ? r[2] : [];
+      D.stat = Array.isArray(r[3]) ? r[3] : []; D.log = Array.isArray(r[4]) ? r[4] : []; D.prune();
     });
   };
   D.saveLists = function () { return HP.kv.put('lists', D.lists); };
@@ -33,4 +34,94 @@
   D.abc = function (tgl) { var d = +String(tgl).slice(8, 10); return d <= 10 ? 'A' : d <= 20 ? 'B' : 'C'; };
   D.dmy = function (tgl) { var a = String(tgl).split('-'); return a[2] + '/' + a[1] + '/' + a[0].slice(2); };
   D.fmt = function (n, d) { return Number(n).toFixed(d == null ? 2 : d).replace('.', ','); };
+
+  // ---------- id, bulan ----------
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function ymNow() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2); }
+  function ymIdx(ym) { var a = String(ym).split('-'); return (+a[0]) * 12 + (+a[1]) - 1; }
+  D.ymNow = ymNow;
+  D.ymName = function (ym) { var a = String(ym).split('-'); return ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'][+a[1] - 1] + ' ' + a[0]; };
+  D.ymShort = function (ym) { var a = String(ym).split('-'); return a[1] + '/' + a[0]; };
+
+  // ---------- log aktivitas: hanya bertambah; dihapus otomatis setelah 24 bulan (bulan ke-25) ----------
+  D.prune = function () {
+    var lim = ymIdx(ymNow()) - 24, n = D.log.length;
+    D.log = D.log.filter(function (e) { var d = new Date(e.t); return d.getFullYear() * 12 + d.getMonth() >= lim; });
+    if (D.log.length !== n) D.saveLog();
+  };
+  D.saveLog = function () { return HP.kv.put('log', D.log); };
+  D.logAdd = function (a, d, blocks) { D.log.push({ t: Date.now(), a: a, d: d || '', b: blocks || [] }); D.prune(); return D.saveLog(); };
+
+  // ---------- ringkasan teks catatan ----------
+  D.caraName = function (c) { return c === 'manual' ? 'Manual' : c === 'mekanis' ? 'Mekanis' : 'Tanpa'; };
+  D.wsum = function (w, b) {
+    var t = (w.jenis === 'rcn' ? 'Rencana' : 'Dikerjakan') + ' ' + D.dmy(w.tgl) + ' · ' + D.katName(w.kat) + ' · ' + D.caraName(w.cara);
+    if (w.cara === 'mekanis') t += ' ' + (w.kim ? 'chemical' : 'non-chemical') + (w.impl ? ' (' + w.impl + ')' : '');
+    if (b) t += ' · ' + b.name + ' ' + D.fmt(b.ha) + ' ha';
+    if (w.pengawas) t += ' · pengawas ' + w.pengawas;
+    if (w.vendor) t += ' · ' + w.vendor + (w.tenaga ? ' ' + w.tenaga + ' org' : '');
+    if (w.unitTgk) t += ' · tangki ' + w.unitTgk + (w.driverTgk ? '/' + w.driverTgk : '');
+    if (w.apl && w.apl.length) t += ' · ' + w.apl.map(function (r) { return r.unit + (r.driver ? '/' + r.driver : ''); }).join(', ');
+    if (w.herb && w.herb.length) t += ' · ' + w.herb.map(function (h) { return h.n + ' ' + h.dose + '/ha'; }).join(', ');
+    if (w.cat) t += ' · "' + w.cat + '"';
+    return t;
+  };
+
+  // ---------- edit / hapus catatan per blok ----------
+  D.findWork = function (id) { for (var i = 0; i < D.works.length; i++) if (D.works[i].id === id) return D.works[i]; return null; };
+  D.delWorkBlock = function (id, name) {
+    var w = D.findWork(id); if (!w) return Promise.resolve();
+    var b = w.blok.filter(function (x) { return x.name === name; })[0];
+    D.logAdd('Hapus catatan', D.wsum(w, b), [name]);
+    w.blok = w.blok.filter(function (x) { return x.name !== name; });
+    if (!w.blok.length) D.works = D.works.filter(function (x) { return x.id !== id; });
+    return D.saveWorks();
+  };
+  D.editWorkBlock = function (id, name, nw) {   // nw: catatan baru berisi 1 blok
+    var w = D.findWork(id); if (!w) return Promise.resolve();
+    var ob = w.blok.filter(function (x) { return x.name === name; })[0];
+    D.logAdd('Ubah catatan', 'Sebelum: ' + D.wsum(w, ob) + '  |  Sesudah: ' + D.wsum(nw, nw.blok[0]), [name]);
+    if (w.blok.length > 1) { w.blok = w.blok.filter(function (x) { return x.name !== name; }); nw.id = uid(); nw.at = Date.now(); D.works.push(nw); }
+    else { nw.id = w.id; nw.at = w.at; D.works[D.works.indexOf(w)] = nw; }
+    return D.saveWorks();
+  };
+
+  // ---------- status tanaman (PC / RC) per blok; peristiwa per bulan ----------
+  // awal = status sekarang saat mulai memakai app; tanam -> PC; tebang -> RC naik (PC -> RC1, RC1 -> RC2 ...).
+  // Perubahan berlaku setelah ada catatan Pre (Dikerjakan) pada/ setelah bulan itu; bila belum, status tetap.
+  D.statOf = function (name) { return D.stat.filter(function (e) { return e.blok === name; }).sort(function (a, b) { return a.ym < b.ym ? -1 : a.ym > b.ym ? 1 : a.at - b.at; }); };
+  D.addStat = function (blok, type, ym, st) { var e = { id: uid(), blok: blok, type: type, ym: ym, st: st || '', at: Date.now() }; D.stat.push(e); return e; };
+  D.saveStat = function () { return HP.kv.put('stat', D.stat); };
+  D.statText = function (e) { return (e.type === 'awal' ? 'Status awal ' + e.st : e.type === 'tanam' ? 'Tanam' : 'Tebang') + ' ' + D.ymShort(e.ym); };
+  function hasPre(name, from, to) {
+    return D.works.some(function (w) { return w.jenis === 'krj' && w.kat === 'pre' && w.tgl >= from + '-01' && (!to || w.tgl < to + '-01') && w.blok.some(function (b) { return b.name === name; }); });
+  }
+  D.status = function (name) {
+    var ev = D.statOf(name), cur = '', i, e, pend = null, cyc = '';
+    for (i = 0; i < ev.length; i++) {
+      e = ev[i]; cyc = e.ym; pend = null;
+      if (e.type === 'awal') { cur = e.st; continue; }
+      var nx = ev[i + 1] ? ev[i + 1].ym : null;
+      if (hasPre(name, e.ym, nx)) {
+        if (e.type === 'tanam') cur = 'PC';
+        else { var m = /^RC(\d+)$/.exec(cur); cur = m ? 'RC' + (+m[1] + 1) : 'RC1'; }
+      } else if (!nx) pend = e;
+    }
+    return { st: cur, pending: pend, cycle: cyc };
+  };
+  D.stText = function (name) {
+    var s = D.status(name), t = s.st || '-';
+    if (s.pending) t += ' · ' + (s.pending.type === 'tanam' ? 'tanam ' : 'tebang ') + D.ymShort(s.pending.ym) + ' menunggu Pre';
+    return t;
+  };
+  // catatan yang berlaku untuk siklus berjalan blok (mulai dari bulan peristiwa terakhir)
+  D.cycleFrom = function (name) { var c = D.status(name).cycle; return c ? c + '-01' : ''; };
+
+  // ---------- catatan tanpa blok ----------
+  D.orphans = function (names) {
+    var have = {}, r = []; names.forEach(function (n) { have[n] = 1; });
+    D.works.forEach(function (w) { (w.blok || []).forEach(function (b) { if (!have[b.name]) r.push({ w: w, b: b }); }); });
+    r.sort(function (a, b) { return a.b.name < b.b.name ? -1 : a.b.name > b.b.name ? 1 : (a.w.tgl < b.w.tgl ? 1 : -1); });
+    return r;
+  };
 })();

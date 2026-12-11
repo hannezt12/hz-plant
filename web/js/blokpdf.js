@@ -107,6 +107,58 @@
     return res;
   }
 
+  // angka luas (mis. "4,17") di bawah nomor blok. Keluaran: { nomorBlok: ha }
+  function findAreas(tc, labs) {
+    var nums = [], best = {};
+    (tc.items || []).forEach(function (it) {
+      if (!it || !it.transform) return;
+      var str = String(it.str || '').trim();
+      if (!/^\d{1,3}[,.]\d{1,2}$/.test(str)) return;
+      var h = Math.abs(it.height) || Math.hypot(it.transform[2], it.transform[3]) || 1, w = Math.abs(it.width) || h * 0.55 * str.length;
+      nums.push({ v: parseFloat(str.replace(',', '.')), x: it.transform[4] + w / 2, y: it.transform[5], h: h });
+    });
+    nums.forEach(function (a) {
+      var pick = null, bd = 1e9;
+      labs.forEach(function (l) {
+        var dy = l.y - a.y, dx = Math.abs(l.x - a.x), hh = Math.max(l.h, a.h);
+        if (dy < hh * 0.2 || dy > hh * 4.2 || dx > hh * 3.6) return;
+        var d = dy + dx * 0.6; if (d < bd) { bd = d; pick = l; }
+      });
+      if (!pick) return;
+      var cur = best[pick.n]; if (!cur || bd < cur.d) best[pick.n] = { v: a.v, d: bd };
+    });
+    var out = {}; Object.keys(best).forEach(function (n) { out[n] = best[n].v; }); return out;
+  }
+  function nkey(s) { return String(s).replace(/\s+/g, '').toUpperCase(); }
+  // ambil luas dari PDF yang tersimpan untuk blok yang sudah ada
+  function luas() {
+    if (HP.sheetOpen) return Promise.resolve(false);
+    return HP.pdfsrc.get().then(function (f) {
+      if (!f) { HP.toast('Belum ada PDF tersimpan. Pasang PDF dulu.', 4000); return false; }
+      HP.busy(true, 'Membaca luas dari PDF', 'Membuka PDF…', 0.1);
+      return f.arrayBuffer().then(function (buf) {
+        return HP.pdf.lib().then(function (lib) { return lib.getDocument({ data: new Uint8Array(buf) }).promise; }).then(function (doc) {
+          var areas = {}, n = Math.min(doc.numPages, 6), chain = Promise.resolve(), i;
+          function pg(k) { return doc.getPage(k).then(function (p) { return p.getTextContent(); }).then(function (tc) { var a = findAreas(tc, findLabels(tc)); Object.keys(a).forEach(function (m) { if (!(m in areas)) areas[m] = a[m]; }); }); }
+          for (i = 1; i <= n; i++) (function (k) { chain = chain.then(function () { return pg(k); }); })(i);
+          return chain.then(function () { try { doc.destroy(); } catch (e) {} return areas; });
+        });
+      });
+    }).then(function (areas) {
+      HP.busy(false); if (areas === false) return false;
+      var bl = HP.blocks(), hit = [], miss = [], big = [];
+      var map = {}; Object.keys(areas).forEach(function (n) { map[nkey(n)] = areas[n]; });
+      bl.forEach(function (b) { var v = map[nkey(b.name)]; if (v == null) { miss.push(b.name); return; } hit.push([b, v]); if (Math.abs(v - b.ha) > Math.max(0.3, b.ha * 0.15)) big.push(b.name + ' ' + String(b.ha).replace('.', ',') + ' \u2192 ' + String(v).replace('.', ',')); });
+      if (!hit.length) { HP.toast('Tidak ada luas yang cocok dengan nama blok. Periksa penulisan nomor blok di PDF.', 6000); return false; }
+      var h = '<p>Cocok: <b>' + hit.length + '</b> blok. Tidak ditemukan di PDF: <b>' + miss.length + '</b> blok (memakai luas hitungan, ditandai ~).</p>' + (big.length ? '<p>Selisih besar dari hitungan bentuk (' + big.length + '): ' + esc(big.slice(0, 8).join('; ')) + (big.length > 8 ? '; \u2026' : '') + '</p>' : '') + (miss.length ? '<p class="muted">Contoh tidak ditemukan: ' + esc(miss.slice(0, 8).join(', ')) + (miss.length > 8 ? ', \u2026' : '') + '</p>' : '');
+      return HP.dlg('Luas dari PDF', 'PDF.LUS', 'Menu \u203A Peta PDF \u203A Ambil luas dari PDF', h, [{ t: 'Pakai luas PDF', v: 'ok', c: 'pri' }, { t: 'Batal', v: 'no' }]).then(function (v) {
+        if (v !== 'ok') return false;
+        hit.forEach(function (x) { x[0].ha = x[1]; x[0].hs = 'pdf'; });
+        return HP.blok.save().then(function () { HP.D.logAdd('Luas dari PDF', hit.length + ' blok diperbarui, ' + miss.length + ' tidak ditemukan', []); HP.toast(hit.length + ' blok memakai luas PDF'); if (HP.afterWork) HP.afterWork(); return true; });
+      });
+    }).catch(function (e) { HP.busy(false); HP.toast('Gagal membaca luas: ' + (e && e.message || e), 6000); return false; });
+  }
+
   // ---------- bitmap garis blok ----------
   function buildMask(page, cfg, G, prog) {
     var W = G.W, H = G.H, bits = new Uint8Array(((W * H) >> 3) + 1), cv = document.createElement('canvas'), ctx = cv.getContext('2d', { willReadFrequently: true });
@@ -337,6 +389,7 @@
     });
   }
 
+  var areaMap = {};
   function run(file) {
     var pdfName = (HP.pdf.info() && HP.pdf.info().name) || file.name || 'Peta PDF', cfg = null, layers = [], doc = null;
     cancelled = false;
@@ -361,7 +414,7 @@
               prog('Membaca nomor blok…', 0.05);
               return page.getTextContent();
             }).then(function (tc) {
-              var raw = findLabels(tc), labels = [];
+              var raw = findLabels(tc), labels = []; areaMap = findAreas(tc, raw);
               raw.forEach(function (r) {
                 var u = (r.x - G.bx0) * G.s, v = (G.by1 - r.y) * G.s;
                 if (u >= 0 && v >= 0 && u < G.W && v < G.H) labels.push({ n: r.n, u: u, v: v, hpx: r.h * G.s });
@@ -382,8 +435,8 @@
         if (!use || !use.length) return false;
         return HP.blok.importObj({
           hzblok: 1, app: 'HZ Plant', master: { name: pdfName.replace(/\.pdf$/i, '') },
-          blocks: use.map(function (x) { return { name: x.n, pts: x.pts }; })
-        });
+          blocks: use.map(function (x) { return { name: x.n, pts: x.pts, ha: areaMap[x.n] }; })
+        }, { noLost: true });
       });
     }).catch(function (e) {
       HP.busy(false);
@@ -411,6 +464,6 @@
     }).then(function (f) { return f ? run(f) : false; }).then(function () { running = false; }, function () { running = false; });
   }
 
-  HP.blokpdf = { start: start, __test: { findLabels: findLabels, okName: okName, outline: outline, dp: dp, fillAll: fillAll } };
+  HP.blokpdf = { start: start, luas: luas, __test: { findAreas: findAreas, findLabels: findLabels, okName: okName, outline: outline, dp: dp, fillAll: fillAll } };
   
 })();
