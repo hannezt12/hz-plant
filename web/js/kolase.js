@@ -41,9 +41,17 @@
     vis.forEach(function (it) { path(it); ctx.fillStyle = '#F3F4F6'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#6B7280'; ctx.stroke(); });
     path(T); ctx.fillStyle = hexA(D.set.stage[kat] || '#F28C00', 0.55); ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = '#111827'; ctx.stroke();
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#111827';
+    // nomor tetangga: satu ukuran tetap (FS); yang tidak muat atau bertabrakan tidak digambar
+    var FS = 16, used = [], tpp = px(T.c); ctx.font = 'bold 30px sans-serif'; var tww = ctx.measureText(name).width; used.push([tpp[0] - tww / 2 - 4, tpp[1] - 20, tpp[0] + tww / 2 + 4, tpp[1] + 20]);
+    used.push([x, y, x + w * 0.55, y + 54], [x, y + h - 62, x + w * 0.34, y + h], [x + w - 66, y + h - 66, x + w, y + h]);
+    ctx.font = FS + 'px sans-serif';
     vis.forEach(function (it) {
-      var pw = (it.bb[2] - it.bb[0]) / s, ph = (it.bb[3] - it.bb[1]) / s, nm = it.b.name; if (pw < 30 || ph < 14) return;
-      var fs = Math.max(10, Math.min(20, pw / (nm.length * 0.62))), p = px(it.c); ctx.font = fs + 'px sans-serif'; ctx.fillText(nm, p[0], p[1]);
+      var pw = (it.bb[2] - it.bb[0]) / s, ph = (it.bb[3] - it.bb[1]) / s, nm = it.b.name, tw3 = ctx.measureText(nm).width, p = px(it.c);
+      if (tw3 > pw * 0.95 || ph < FS + 4) return;
+      var r = [p[0] - tw3 / 2 - 2, p[1] - FS / 2 - 2, p[0] + tw3 / 2 + 2, p[1] + FS / 2 + 2];
+      if (r[0] < x + 2 || r[2] > x + w - 2 || r[1] < y + 2 || r[3] > y + h - 2) return;
+      for (var q = 0; q < used.length; q++) if (r[0] < used[q][2] && r[2] > used[q][0] && r[1] < used[q][3] && r[3] > used[q][1]) return;
+      used.push(r); ctx.fillText(nm, p[0], p[1]);
     });
     var tr = Math.max(34, Math.hypot(tw, th) / s / 2 + 14), tq = px([cx, cy]); ctx.beginPath(); ctx.arc(tq[0], tq[1], tr, 0, 6.2832); ctx.lineWidth = 5; ctx.strokeStyle = '#DC2626'; ctx.stroke();
     var tp = px(T.c); ctx.font = 'bold 30px sans-serif'; ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.strokeText(name, tp[0], tp[1]); ctx.fillText(name, tp[0], tp[1]);
@@ -109,7 +117,7 @@
         cvs.forEach(function (cv, n) { if (n) d.addPage(); d.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, w, h); });
         return [{ name: base + '.pdf', blob: d.output('blob'), mime: 'application/pdf' }];
       });
-      p.then(deliver).then(function () { D.logAdd('Kirim kolase', D.katName(K.kat) + ' · ' + (K.vendor || '') + ' · ' + K.blok.length + ' blok', K.blok.map(function (b) { return b.name; })); }).catch(function (e) { if (e && /cancel/i.test(String(e.message || e))) return; HP.toast('Gagal mengirim: ' + (e && e.message ? e.message : e), 3000); });
+      p.then(function (fs) { D.addKol({ tgl: K.tgl, kat: K.kat, vendor: K.vendor, sub: K.sub, blok: K.blok.map(function (b) { return b.name; }), per: K.per, den: K.den }); return fs; }).then(deliver).then(function () { D.logAdd('Kirim kolase', D.katName(K.kat) + ' · ' + (K.vendor || '') + ' · ' + K.blok.length + ' blok', K.blok.map(function (b) { return b.name; })); }).catch(function (e) { if (e && /cancel/i.test(String(e.message || e))) return; HP.toast('Gagal mengirim: ' + (e && e.message ? e.message : e), 3000); });
     }, 50);
   }
 
@@ -122,6 +130,8 @@
     h += '<div class="bl"><label>Blok<input id="kBl" placeholder="Ketik nomor blok" autocomplete="off" autocapitalize="characters"></label><div id="kSg"></div><button class="btn sec" data-pick="1">Pilih di peta</button>';
     K.blok.forEach(function (b, i) { h += '<div class="chip"><span class="muted">' + (i + 1) + '</span><b>' + esc(b.name) + '</b><span>' + D.fmt(b.ha) + ' ha</span><button class="x" data-bx="' + i + '" aria-label="Hapus">' + HP.ic('close') + '</button></div>'; });
     h += '<div class="muted">' + K.blok.length + ' blok · ' + D.fmt(totalHa()) + ' ha · ' + Math.max(1, Math.ceil(K.blok.length / K.per)) + ' lembar</div></div>';
+    var dup = K.blok.map(function (b) { var l = D.kolOf(b.name).filter(function (p) { return p.kat === K.kat; })[0]; return l ? b.name + ' (' + l.vendor + ', ' + D.dmy(l.tgl) + ')' : ''; }).filter(Boolean);
+    if (dup.length) h += '<div class="warn">Sudah pernah dikirim untuk ' + esc(D.katName(K.kat)) + ': ' + esc(dup.join(', ')) + '. Tetap boleh dikirim lagi.</div>';
     h += '<div class="g2"><label>Vendor<select data-f="vendor"><option value="">Pilih</option>' + vendors().map(function (v) { return '<option' + (K.vendor === v.nama ? ' selected' : '') + '>' + esc(v.nama) + '</option>'; }).join('') + '</select></label>';
     h += '<label>Sub vendor<select data-f="sub"' + (subs().length ? '' : ' disabled') + '><option value="">-</option>' + subs().map(function (v) { return '<option' + (K.sub === v.nama ? ' selected' : '') + '>' + esc(v.nama) + '</option>'; }).join('') + '</select></label></div>';
     h += '<div class="g2"><label>Kategori<select data-f="kat">' + D.KAT.map(function (k) { return '<option value="' + k[0] + '"' + (K.kat === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></label><label>Tanggal<input type="date" data-f="tgl" value="' + esc(K.tgl) + '"></label></div>';

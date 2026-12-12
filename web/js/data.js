@@ -5,7 +5,7 @@
   var MON = ['#1F2937', '#7F1D1D', '#14532D', '#581C87', '#134E4A', '#831843', '#365314', '#7C2D12', '#312E81', '#164E63', '#4A2C0F', '#0F1F4B'];
   function defLists() { return { pengawas: [], vendor: [], driver: [], unitApl: [], unitTgk: [], implKim: [], implNon: [], herb: [], sebab: ['Hujan setelah semprot', 'Dosis kurang', 'Semprotan tidak merata', 'Gulma tahan', 'Air kurang bersih', 'Lainnya'] }; }
   function defSet() { return { border: 4, stage: { pre: '#7B3FE4', spot: '#E0342B', p1: '#1668E3', p2: '#12924A', p3: '#F28C00' }, month: MON.slice() }; }
-  var D = HP.D = { lists: defLists(), set: defSet(), works: [], stat: [], log: [], surv: [] };
+  var D = HP.D = { lists: defLists(), set: defSet(), works: [], stat: [], log: [], surv: [], kol: [] };
   D.defSet = defSet;
   // bentuk daftar: orang {nama,nip}; unit/implemen {no,nama,ket,aset}; herbisida {n,item,kode,sat}
   var KEY = { pengawas: 'nama', vendor: 'nama', driver: 'nama', unitApl: 'no', unitTgk: 'no', implKim: 'no', implNon: 'no', herb: 'n' };
@@ -57,13 +57,13 @@
   };
 
   D.load = function () {
-    return Promise.all([HP.kv.get('lists'), HP.kv.get('set'), HP.kv.get('works'), HP.kv.get('stat'), HP.kv.get('log'), HP.kv.get('surv'), HP.kv.get('cek')]).then(function (r) {
+    return Promise.all([HP.kv.get('lists'), HP.kv.get('set'), HP.kv.get('works'), HP.kv.get('stat'), HP.kv.get('log'), HP.kv.get('surv'), HP.kv.get('cek'), HP.kv.get('kol')]).then(function (r) {
       var l = r[0] || {}, k, def = defLists();
       for (k in def) D.lists[k] = Array.isArray(l[k]) ? l[k] : def[k];
       var s = r[1] || {}, ds = defSet();
       D.set = { border: s.border || ds.border, stage: Object.assign({}, ds.stage, s.stage || {}), month: (s.month && s.month.length === 12) ? s.month : ds.month };
       D.works = Array.isArray(r[2]) ? r[2] : [];
-      D.stat = Array.isArray(r[3]) ? r[3] : []; D.log = Array.isArray(r[4]) ? r[4] : []; D.surv = Array.isArray(r[5]) ? r[5] : []; D.cek = r[6] && r[6].rejected ? r[6] : { tgl: 0, rejected: [], pdfOnly: [] }; D.norm(); D.prune();
+      D.stat = Array.isArray(r[3]) ? r[3] : []; D.log = Array.isArray(r[4]) ? r[4] : []; D.surv = Array.isArray(r[5]) ? r[5] : []; D.cek = r[6] && r[6].rejected ? r[6] : { tgl: 0, rejected: [], pdfOnly: [] }; D.kol = Array.isArray(r[7]) ? r[7] : []; D.norm(); D.prune();
     });
   };
   D.saveLists = function () { return HP.kv.put('lists', D.lists); };
@@ -173,6 +173,14 @@
     r.sort(function (a, b) { return a.b.name < b.b.name ? -1 : a.b.name > b.b.name ? 1 : (a.w.tgl < b.w.tgl ? 1 : -1); });
     return r;
   };
+
+  // ---------- paket kolase yang dibagikan ke vendor ----------
+  var KCOL = ['#E11D48', '#2563EB', '#16A34A', '#D97706', '#7C3AED', '#0891B2', '#DB2777', '#65A30D'];
+  D.saveKol = function () { return HP.kv.put('kol', D.kol); };
+  D.addKol = function (p) { p.id = uid(); p.at = Date.now(); p.no = (D.kol.reduce(function (m, x) { return Math.max(m, x.no || 0); }, 0)) + 1; D.kol.push(p); return D.saveKol(); };
+  D.kolOf = function (name) { return D.kol.filter(function (p) { return p.blok.indexOf(name) >= 0; }).sort(function (a, b) { return a.tgl < b.tgl ? 1 : a.tgl > b.tgl ? -1 : b.at - a.at; }); };
+  D.kolCol = function (p) { return KCOL[((p.no || 1) - 1) % KCOL.length]; };
+  D.delKol = function (id) { D.kol = D.kol.filter(function (p) { return p.id !== id; }); return D.saveKol(); };
 
   // ---------- survei (Post 1-3): Berhasil / Ulang ----------
   D.saveSurv = function () { return HP.kv.put('surv', D.surv); };

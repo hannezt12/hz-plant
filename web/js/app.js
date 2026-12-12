@@ -1,4 +1,4 @@
-/* HZ Plant v0.9.1 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
+/* HZ Plant v0.9.2 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
 (function () {
   'use strict';
   function $(i) { return document.getElementById(i); }
@@ -216,6 +216,8 @@
         var w = x.w; return '<div class="hi" data-we="' + w.id + '"><span>' + D.dmy(w.tgl) + ' \u00B7 ' + esc(D.katName(w.kat)) + ' \u00B7 ' + D.caraName(w.cara) + ' \u00B7 ' + (w.jenis === 'rcn' ? 'Rencana' : 'Dikerjakan') + ' \u00B7 ' + D.fmt(x.b.ha) + ' ha</span></div>';
       }).join('') + '</div>';
     }
+    var kl = D.kolOf(b.name);
+    if (kl.length) h += '<div class="gh">Kolase ke vendor</div><div class="hist">' + kl.map(function (p) { return '<div class="hi" data-ke="' + p.id + '"><span>' + D.dmy(p.tgl) + ' \u00B7 ' + esc(D.katName(p.kat)) + ' \u00B7 ' + esc(p.vendor) + (p.sub ? ' / ' + esc(p.sub) : '') + ' \u00B7 ' + p.blok.length + ' blok</span><i class="kd" style="background:' + D.kolCol(p) + '"></i></div>'; }).join('') + '</div>';
     return h;
   }
   function openSheet(b) {
@@ -224,13 +226,20 @@
     sh.hidden = false; document.documentElement.classList.add('shO'); HP.blokmap.select(b); sh.scrollTop = 0;
     HP.tag(sh.querySelector('h3'), 'BLK', 'Peta \u203A Blok ' + b.name);
     sh.onclick = function (e) {
-      var t = e.target.closest && e.target.closest('button, [data-we], [data-se], [data-sve]'); if (!t) return;
+      var t = e.target.closest && e.target.closest('button, [data-we], [data-se], [data-sve], [data-ke]'); if (!t) return;
       if (t.id === 'shEd') HP.status.open(b.name);
       else if (t.id === 'shSv') HP.survei.open(b.name);
       else if (t.id === 'shSd') HP.kolase.open(b);
       else if (t.getAttribute('data-we')) HP.input.edit(t.getAttribute('data-we'), b.name);
       else if (t.getAttribute('data-se')) HP.status.edit(t.getAttribute('data-se'));
       else if (t.getAttribute('data-sve')) HP.survei.edit(t.getAttribute('data-sve'));
+      else if (t.getAttribute('data-ke')) {
+        var pk = HP.D.kol.filter(function (x) { return x.id === t.getAttribute('data-ke'); })[0]; if (!pk) return;
+        HP.dlg('Paket kolase ' + pk.no, 'KLS.DTL', 'Peta \u203A Blok ' + b.name + ' \u203A Paket kolase', '<div><i class="kd" style="background:' + HP.D.kolCol(pk) + '"></i> ' + esc(HP.D.katName(pk.kat)) + ' \u00B7 ' + esc(pk.vendor) + (pk.sub ? ' / ' + esc(pk.sub) : '') + '<br>' + HP.D.dmy(pk.tgl) + ' \u00B7 ' + pk.blok.length + ' blok<br><b>' + esc(pk.blok.join(', ')) + '</b></div>', [{ t: 'Hapus paket', v: 'del', c: 'dng' }, { t: 'Tutup', v: 'x' }]).then(function (v) {
+          if (v !== 'del') return;
+          HP.D.logAdd('Hapus paket kolase', pk.vendor + ' \u00B7 ' + HP.D.katName(pk.kat) + ' \u00B7 ' + pk.blok.length + ' blok', pk.blok); HP.D.delKol(pk.id).then(function () { toast('Paket kolase dihapus'); openSheet(b); });
+        });
+      }
     };
     HP.sheetBlock = b;
   }
