@@ -26,9 +26,11 @@
 
   function view() {
     var rc = F.jenis === 'rcn', c = F.cara, kim = F.kim, h = '';
+    var lk = editing ? [false, false, false, false, false] : HP.warna.lock(F.blok.map(function (b) { return b.name; }));
+    if (lk[D.KAT.map(function (k) { return k[0]; }).indexOf(F.kat)]) { for (var q = 0; q < 5; q++) if (!lk[q]) { F.kat = D.KAT[q][0]; break; } }
     var ttl = (editing ? HP.ttl('b', 'Ubah catatan', 'INP.UBH', 'Peta › Blok ' + editing.name + ' › Ubah catatan') : HP.ttl('b', 'Input pekerjaan', rc ? 'INP.RCN' : 'INP.KRJ', 'Input › ' + (rc ? 'Rencana' : 'Dikerjakan'))).replace('<b ', '<h3 ').replace('</b>', '</h3>');
     h += '<div class="seg"><button data-j="rcn" class="' + (rc ? 'on' : '') + '">Rencana</button><button data-j="krj" class="' + (!rc ? 'on' : '') + '">Dikerjakan</button></div>';
-    h += '<div class="g2">' + lab('Tanggal', '<input type="date" data-f="tgl" value="' + esc(F.tgl) + '">') + lab('Kategori', '<select data-f="kat">' + D.KAT.map(function (k) { return '<option value="' + k[0] + '"' + (F.kat === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select>') + '</div>';
+    h += '<div class="g2">' + lab('Tanggal', '<input type="date" data-f="tgl" value="' + esc(F.tgl) + '">') + lab('Kategori', '<select data-f="kat">' + D.KAT.map(function (k, qi) { return '<option value="' + k[0] + '"' + (F.kat === k[0] ? ' selected' : '') + (lk[qi] ? ' disabled' : '') + '>' + k[1] + '</option>'; }).join('') + '</select>') + '</div>';
     var cn = c === 'manual' ? 'Manual' : c === 'mekanis' ? 'Mekanis' : 'Tanpa';
     h += '<div class="g2"><label>Cara<button class="btn cy" data-cy="cara">' + cn + HP.ic('sync', 20) + '</button></label>' + (c === 'mekanis' ? '<label>Jenis<button class="btn cy" data-cy="kim">' + (kim ? 'Chemical' : 'Non-chemical') + HP.ic('sync', 20) + '</button></label>' : '<span></span>') + '</div>';
     if (!rc && c === 'manual') h += '<div class="g3t">' + lab('Pengawas', sel('pengawas', 'pengawas', F.pengawas)) + lab('Mandor / Vendor', sel('vendor', 'vendor', F.vendor)) + lab('Tenaga', '<input type="number" inputmode="numeric" max="999" data-f="tenaga" value="' + esc(F.tenaga) + '">') + '</div>';

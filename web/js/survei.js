@@ -1,0 +1,95 @@
+/* HZ Plant - form Survei (Post 1-3): Berhasil | Ulang; blok banyak, tiap blok memakai tahap Post terakhirnya */
+(function () {
+  'use strict';
+  var HP = window.HP = window.HP || {}, D = HP.D, F, root, editing = null, picking = false;
+  function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function katOf(n) { var A = HP.warna.info(n); return A && A.S >= 2 ? HP.warna.STG[A.S] : null; }
+  function sebabSel() {
+    var arr = D.lists.sebab || [], o = '<option value="">-</option>', found = !F.sebab;
+    arr.forEach(function (x) { if (x === F.sebab) found = true; o += '<option' + (x === F.sebab ? ' selected' : '') + '>' + esc(x) + '</option>'; });
+    if (!found) o += '<option selected>' + esc(F.sebab) + '</option>';
+    return '<select data-f="sebab">' + o + '<option value="__new">+ Tambah baru...</option></select>';
+  }
+  function view() {
+    var u = F.hasil === 'ulang';
+    var ttl = (editing ? HP.ttl('b', 'Ubah survei', 'SRV.UBH', 'Peta › Blok ' + editing.blok + ' › Ubah survei') : HP.ttl('b', 'Survei', 'SRV', 'Survei')).replace('<b ', '<h3 ').replace('</b>', '</h3>');
+    var h = '<div class="seg"><button data-h="ok" class="' + (!u ? 'on' : '') + '">Berhasil</button><button data-h="ulang" class="' + (u ? 'on' : '') + '">Ulang</button></div>';
+    h += '<div class="g2"><label>Tanggal survei<input type="date" data-f="tgl" value="' + esc(F.tgl) + '"></label>' + (u ? '<label>Persentase ulang (%)<input type="number" inputmode="numeric" min="1" max="100" data-f="pct" value="' + esc(F.pct) + '"></label>' : '<span></span>') + '</div>';
+    if (u) h += '<label>Penyebab' + sebabSel() + '</label>';
+    if (editing) h += '<div class="chip"><b>' + esc(editing.blok) + '</b><span class="muted" style="flex:1;padding-left:8px">' + esc(D.katName(editing.kat)) + '</span></div>';
+    else {
+      h += '<div class="bl"><label>Blok<input id="iBl" placeholder="Ketik nomor blok" autocomplete="off" autocapitalize="characters"></label><div id="iSg"></div><button class="btn sec" data-pick="1">Pilih di peta</button>';
+      F.blok.forEach(function (n, i) { var k = katOf(n); h += '<div class="chip"><b>' + esc(n) + '</b><span class="muted" style="flex:1;padding-left:8px">' + (k ? D.katName(k) : 'belum Post 1-3') + '</span><button class="x" data-bx="' + i + '" aria-label="Hapus">' + HP.ic('close') + '</button></div>'; });
+      h += '<div class="muted">' + F.blok.length + ' blok dipilih. Survei dicatat pada tahap Post terakhir tiap blok.</div></div>';
+    }
+    return '<div class="ph">' + ttl + '</div><div class="pb">' + h + '</div><div class="pf">' + (editing ? '<div class="g3f"><button class="btn sec" data-close="1">Batal</button><button class="btn dng" data-del="1">Hapus</button><button class="btn" data-save="1">Simpan</button></div>' : '<div class="g2"><button class="btn sec" data-close="1">Batal</button><button class="btn" data-save="1">Simpan</button></div>') + '</div>';
+  }
+  function marks() { var m = {}; F.blok.forEach(function (n) { m[n] = 1; }); HP.blokmap.mark(HP.blocks().filter(function (b) { return m[b.name]; })); }
+  function render() { var o = root.querySelector('.pb'), sc = o ? o.scrollTop : 0; root.innerHTML = '<div>' + view() + '</div>'; root.querySelector('.pb').scrollTop = sc; sug(); marks(); }
+  function sug() {
+    var box = document.getElementById('iSg'); if (!box) return;
+    var q = (document.getElementById('iBl').value || '').replace(/\s+/g, '').toUpperCase(), r = [], have = {}; F.blok.forEach(function (n) { have[n] = 1; });
+    if (q) HP.blocks().forEach(function (b) { var n = b.name.replace(/\s+/g, '').toUpperCase(), k = n === q ? 0 : n.indexOf(q) === 0 ? 1 : n.indexOf(q) > 0 ? 2 : 9; if (k < 9 && !have[b.name]) r.push({ b: b, k: k }); });
+    r.sort(function (a, b) { return a.k - b.k || (a.b.name < b.b.name ? -1 : 1); });
+    box.innerHTML = r.slice(0, 5).map(function (x, i) { var k = katOf(x.b.name); return '<button data-s="' + i + '"><span>' + esc(x.b.name) + '</span><span>' + (k ? D.katName(k) : '-') + '</span></button>'; }).join(''); box._r = r;
+  }
+  function toggle(n) { var i = F.blok.indexOf(n); if (i >= 0) F.blok.splice(i, 1); else F.blok.push(n); }
+  function onInput(e) {
+    var t = e.target; if (t.id === 'iBl') { sug(); return; }
+    var f = t.getAttribute('data-f'); if (!f) return;
+    if (t.value === '__new' && f === 'sebab') {
+      var n = prompt('Penyebab baru'); n = n && n.trim();
+      if (n) { if (D.lists.sebab.indexOf(n) < 0) { D.lists.sebab.push(n); D.saveLists(); if (HP.menu) HP.menu.count(); } F.sebab = n; }
+      render(); return;
+    }
+    F[f] = t.value;
+  }
+  function onClick(e) {
+    var t = e.target.closest ? e.target.closest('button') : null; if (!t) { if (e.target === root) close(); return; }
+    var g = function (n) { return t.getAttribute(n); };
+    if (g('data-h')) { F.hasil = g('data-h'); render(); return; }
+    if (g('data-bx') != null) { F.blok.splice(+g('data-bx'), 1); render(); return; }
+    if (g('data-s') != null) { var r = document.getElementById('iSg')._r[+g('data-s')]; if (r) { toggle(r.b.name); render(); } return; }
+    if (g('data-pick')) { pick(); return; }
+    if (g('data-close')) { close(); return; }
+    if (g('data-del')) { del(); return; }
+    if (g('data-save')) save();
+  }
+  function pick() {
+    picking = true; root.style.display = 'none';
+    var bar = document.createElement('div'); bar.id = 'pickBar'; bar.innerHTML = HP.ttl('b', 'Pilih blok di peta', 'SRV.PLH', 'Survei › Pilih blok di peta') + '<span id="pkN"></span><button class="btn" id="pkOk">Selesai</button>'; document.body.appendChild(bar);
+    function upd() { document.getElementById('pkN').textContent = F.blok.length + ' blok'; }
+    upd();
+    HP.pick = function (b) { toggle(b.name); marks(); upd(); var k = katOf(b.name); HP.toast(b.name + ' · ' + (k ? D.katName(k) : 'belum Post 1-3'), 1600); };
+    document.getElementById('pkOk').onclick = function () { HP.pick = null; picking = false; bar.remove(); root.style.display = ''; render(); };
+  }
+  function done(msg) { HP.toast(msg); close(); if (HP.afterWork) HP.afterWork(); }
+  function save() {
+    if (!F.tgl) { HP.toast('Isi tanggal'); return; }
+    var u = F.hasil === 'ulang', pct = +F.pct;
+    if (u && !(pct >= 1 && pct <= 100)) { HP.toast('Persentase 1-100'); return; }
+    if (editing) {
+      var e = D.surv.filter(function (x) { return x.id === editing.id; })[0]; if (!e) { close(); return; }
+      var before = D.survText(e); e.tgl = F.tgl; e.hasil = F.hasil; e.pct = u ? pct : 0; e.sebab = u ? F.sebab : '';
+      D.logAdd('Ubah survei', e.blok + ' — Sebelum: ' + before + '  |  Sesudah: ' + D.survText(e), [e.blok]); D.saveSurv().then(function () { done('Survei diubah'); }); return;
+    }
+    if (!F.blok.length) { HP.toast('Pilih minimal 1 blok'); return; }
+    var ok = [], skip = [];
+    F.blok.forEach(function (n) { var k = katOf(n); if (k) ok.push([n, k]); else skip.push(n); });
+    if (!ok.length) { HP.toast('Blok belum punya pekerjaan Post 1-3'); return; }
+    ok.forEach(function (x) { var e = D.addSurv(x[0], x[1], F.tgl, F.hasil, pct, F.sebab); D.logAdd('Survei', x[0] + ': ' + D.survText(e), [x[0]]); });
+    D.saveSurv().then(function () { done('Survei tersimpan (' + ok.length + ' blok)' + (skip.length ? ', dilewati: ' + skip.join(', ') : '')); });
+  }
+  function del() {
+    var e = D.surv.filter(function (x) { return x.id === editing.id; })[0]; if (!e || !confirm('Hapus ' + D.survText(e) + ' untuk blok ' + e.blok + '?')) return;
+    D.logAdd('Hapus survei', e.blok + ': ' + D.survText(e), [e.blok]); D.surv = D.surv.filter(function (x) { return x.id !== e.id; }); D.saveSurv().then(function () { done('Survei dihapus'); });
+  }
+  function close() { editing = null; if (HP.pick) HP.pick = null; var b = document.getElementById('pickBar'); if (b) b.remove(); HP.blokmap.mark([]); if (root) root.remove(); root = null; picking = false; }
+  function mk() { root = document.createElement('div'); root.className = 'cfm bpf inp'; document.body.appendChild(root); root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onInput); render(); }
+  HP.survei = {
+    open: function (blok) { if (root) close(); F = { hasil: 'ok', tgl: today(), pct: '100', sebab: '', blok: blok ? [blok] : [] }; mk(); },
+    edit: function (id) { var e = D.surv.filter(function (x) { return x.id === id; })[0]; if (!e) return; if (root) close(); F = { hasil: e.hasil === 'ulang' ? 'ulang' : 'ok', tgl: e.tgl, pct: String(e.pct || 100), sebab: e.sebab || '', blok: [e.blok] }; editing = { id: id, blok: e.blok, kat: e.kat }; mk(); },
+    isOpen: function () { return !!root; }, close: close, picking: function () { return picking; }
+  };
+})();

@@ -5,17 +5,17 @@
   var MON = ['#1F2937', '#7F1D1D', '#14532D', '#581C87', '#134E4A', '#831843', '#365314', '#7C2D12', '#312E81', '#164E63', '#4A2C0F', '#0F1F4B'];
   function defLists() { return { pengawas: [], vendor: [], driver: [], unitApl: [], unitTgk: [], implKim: [], implNon: [], herb: [], sebab: ['Hujan setelah semprot', 'Dosis kurang', 'Semprotan tidak merata', 'Gulma tahan', 'Air kurang bersih', 'Lainnya'] }; }
   function defSet() { return { border: 4, stage: { pre: '#7B3FE4', spot: '#E0342B', p1: '#1668E3', p2: '#12924A', p3: '#F28C00' }, month: MON.slice() }; }
-  var D = HP.D = { lists: defLists(), set: defSet(), works: [], stat: [], log: [] };
+  var D = HP.D = { lists: defLists(), set: defSet(), works: [], stat: [], log: [], surv: [] };
   D.defSet = defSet;
 
   D.load = function () {
-    return Promise.all([HP.kv.get('lists'), HP.kv.get('set'), HP.kv.get('works'), HP.kv.get('stat'), HP.kv.get('log')]).then(function (r) {
+    return Promise.all([HP.kv.get('lists'), HP.kv.get('set'), HP.kv.get('works'), HP.kv.get('stat'), HP.kv.get('log'), HP.kv.get('surv')]).then(function (r) {
       var l = r[0] || {}, k, def = defLists();
       for (k in def) D.lists[k] = Array.isArray(l[k]) ? l[k] : def[k];
       var s = r[1] || {}, ds = defSet();
       D.set = { border: s.border || ds.border, stage: Object.assign({}, ds.stage, s.stage || {}), month: (s.month && s.month.length === 12) ? s.month : ds.month };
       D.works = Array.isArray(r[2]) ? r[2] : [];
-      D.stat = Array.isArray(r[3]) ? r[3] : []; D.log = Array.isArray(r[4]) ? r[4] : []; D.prune();
+      D.stat = Array.isArray(r[3]) ? r[3] : []; D.log = Array.isArray(r[4]) ? r[4] : []; D.surv = Array.isArray(r[5]) ? r[5] : []; D.prune();
     });
   };
   D.saveLists = function () { return HP.kv.put('lists', D.lists); };
@@ -124,4 +124,10 @@
     r.sort(function (a, b) { return a.b.name < b.b.name ? -1 : a.b.name > b.b.name ? 1 : (a.w.tgl < b.w.tgl ? 1 : -1); });
     return r;
   };
+
+  // ---------- survei (Post 1-3): Berhasil / Ulang ----------
+  D.saveSurv = function () { return HP.kv.put('surv', D.surv); };
+  D.survOf = function (name) { return D.surv.filter(function (x) { return x.blok === name; }).sort(function (a, b) { return a.tgl < b.tgl ? -1 : a.tgl > b.tgl ? 1 : a.at - b.at; }); };
+  D.addSurv = function (blok, kat, tgl, hasil, pct, sebab) { var e = { id: uid(), blok: blok, kat: kat, tgl: tgl, hasil: hasil, pct: hasil === 'ulang' ? (+pct || 100) : 0, sebab: sebab || '', at: Date.now() }; D.surv.push(e); return e; };
+  D.survText = function (e) { return 'Survei ' + D.dmy(e.tgl) + ' · ' + D.katName(e.kat) + ' · ' + (e.hasil === 'ulang' ? 'Ulang ' + e.pct + '%' + (e.sebab ? ' (' + e.sebab + ')' : '') : 'Berhasil'); };
 })();

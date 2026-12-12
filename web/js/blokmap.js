@@ -56,6 +56,7 @@
     ctx.lineJoin = 'round';
     for (i = 0; i < vis.length; i++) {
       var it = vis[i], st = HP.warna.get(it.b); if (!st) continue;
+      if (HP.filt && !HP.filt.pass(it.b, st)) continue;
       var a = map.latLngToContainerPoint([it.bb[0], it.bb[1]]), b = map.latLngToContainerPoint([it.bb[2], it.bb[3]]);
       var x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y), bw = x1 - x0, bh = y1 - y0;
       if (bw < 1.5 && bh < 1.5) continue;

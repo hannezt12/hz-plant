@@ -1,4 +1,4 @@
-/* HZ Plant v0.7.1 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
+/* HZ Plant v0.8.0 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
 (function () {
   'use strict';
   function $(i) { return document.getElementById(i); }
@@ -8,7 +8,7 @@
   // ---------- penyimpanan (IndexedDB) ----------
   var HP = window.HP = window.HP || {}, db;
   HP.$ = $; HP.sheetOpen = false; HP.blocks = function () { return S.blocks; };
-  HP.redraw = function () { if (HP.warna) HP.warna.build(); if (map) HP.blokmap.refresh(); };
+  HP.redraw = function () { if (HP.warna) HP.warna.build(); if (HP.filt) HP.filt.clear(); if (map) HP.blokmap.refresh(); };
   HP.blok = { importObj: function (o, op) { return importObj(o, op); }, save: function () { return saveBlocks(); } };
   HP.busy = function (on, title, msg, pct, onCancel) {
     var b = $('busy'); b.hidden = !on; if (!on) return;
@@ -186,7 +186,7 @@
   }
   function setMode(m) {
     mode = m; $('mLbl').textContent = m === 'sat' ? 'Satelit' : 'Peta';
-    drawAll(false);
+    drawAll(false); if (HP.filt) HP.filt.refreshUi();
   }
 
   // ---------- lembar blok ----------
@@ -199,6 +199,13 @@
     var ev = D.statOf(b.name).slice().reverse();
     if (ev.length) h += '<div class="hist">' + ev.map(function (e) { return '<div class="hi"><span>' + esc(D.statText(e)) + '</span><button class="ep" data-se="' + e.id + '" aria-label="Ubah">' + HP.ic('edit') + '</button></div>'; }).join('') + '</div>';
     h += '<button class="btn sec" id="shSt">Tanam / Tebang / Status awal</button>';
+    var A = HP.warna.info(b.name), sv = D.survOf(b.name).slice().reverse();
+    if (A && A.S >= 2) {
+      var tag = A.pend[A.S] ? 'ulang ' + A.ulangN[A.S] + ' \u00B7 sisa ' + D.fmt(Math.max(0, A.pend[A.S].need - A.pend[A.S].cum)) + ' ha' : A.needSurvey ? 'Perlu survei' : (A.ulangN[A.S] ? 'ulang ' + A.ulangN[A.S] : (A.done && A.days > 15 && !sv.some(function (x) { return x.kat === HP.warna.STG[A.S]; }) ? 'tanpa survei' : ''));
+      h += '<div class="gh">Survei' + (tag ? ' \u00B7 ' + esc(tag) : '') + '</div>';
+      if (sv.length) h += '<div class="hist">' + sv.map(function (e) { return '<div class="hi"><span>' + esc(D.survText(e)) + '</span><button class="ep" data-sve="' + e.id + '" aria-label="Ubah">' + HP.ic('edit') + '</button></div>'; }).join('') + '</div>';
+      if (A.done || A.pend[A.S]) h += '<button class="btn sec" id="shSv">Survei</button>';
+    }
     if (r.length) {
       h += '<div class="gh">Riwayat pekerjaan</div><div class="hist">' + r.slice(0, 40).map(function (x) {
         var w = x.w; return '<div class="hi"><span>' + D.dmy(w.tgl) + ' \u00B7 ' + esc(D.katName(w.kat)) + ' \u00B7 ' + D.caraName(w.cara) + ' \u00B7 ' + (w.jenis === 'rcn' ? 'Rencana' : 'Dikerjakan') + ' \u00B7 ' + D.fmt(x.b.ha) + ' ha</span><button class="ep" data-we="' + w.id + '" aria-label="Ubah">' + HP.ic('edit') + '</button></div>';
@@ -213,10 +220,12 @@
     HP.tag(sh.querySelector('h3'), 'BLK', 'Peta \u203A Blok ' + b.name);
     $('shX').onclick = closeSheet;
     $('shSt').onclick = function () { HP.status.open(b.name); };
+    if ($('shSv')) $('shSv').onclick = function () { HP.survei.open(b.name); };
     sh.onclick = function (e) {
       var t = e.target.closest && e.target.closest('button'); if (!t) return;
       if (t.getAttribute('data-we')) HP.input.edit(t.getAttribute('data-we'), b.name);
       else if (t.getAttribute('data-se')) HP.status.edit(t.getAttribute('data-se'));
+      else if (t.getAttribute('data-sve')) HP.survei.edit(t.getAttribute('data-sve'));
     };
     HP.sheetBlock = b;
   }
@@ -226,13 +235,13 @@
   };
   function refreshLost() {
     var n = HP.D.orphans(S.blocks.map(function (b) { return b.name; })).length;
-    $('bLost').hidden = !n; $('bLostN').textContent = n > 99 ? '99+' : n;
+    if (HP.filt) HP.filt.refreshUi(); $('bLost').hidden = !n; $('bLostN').textContent = n > 99 ? '99+' : n;
   }
   HP.refreshLost = refreshLost;
 
   // ---------- drawer ----------
-  function drawer(on) { $('drawer').hidden = !on; $('scrim').hidden = !on; }
-  window.hzBack = function () { if (HP.halaman.isOpen()) { HP.halaman.close(); return true; } if (HP.status.isOpen()) { if (HP.status.picking()) document.getElementById('pkOk').click(); else HP.status.close(); return true; } if (HP.input.isOpen()) { if (HP.input.picking()) { document.getElementById('pkOk').click(); } else HP.input.close(); return true; } if (!$('sr').hidden) { $('sr').hidden = true; return true; } if (!$('drawer').hidden) { drawer(false); return true; } if (!$('sheet').hidden) { closeSheet(); return true; } return false; };
+  function drawer(on) { if (on && HP.filt) HP.filt.close(); $('drawer').hidden = !on; $('scrim').hidden = !on; }
+  window.hzBack = function () { if (HP.filt && HP.filt.isOpen()) { HP.filt.close(); return true; } if (HP.halaman.isOpen()) { HP.halaman.close(); return true; } if (HP.survei.isOpen()) { if (HP.survei.picking()) document.getElementById('pkOk').click(); else HP.survei.close(); return true; } if (HP.status.isOpen()) { if (HP.status.picking()) document.getElementById('pkOk').click(); else HP.status.close(); return true; } if (HP.input.isOpen()) { if (HP.input.picking()) { document.getElementById('pkOk').click(); } else HP.input.close(); return true; } if (!$('sr').hidden) { $('sr').hidden = true; return true; } if (!$('drawer').hidden) { drawer(false); return true; } if (!$('sheet').hidden) { closeSheet(); return true; } return false; };
 
   function init() {
     map = L.map('map', { zoomControl: false, attributionControl: false, zoomSnap: 0.5, preferCanvas: true, maxZoom: 21, minZoom: 2 }).setView([-4.8, 105.2], 14);
@@ -244,6 +253,7 @@
     $('mImp').onclick = function () { drawer(false); $('file').click(); };
     $('file').onchange = function () { var f = this.files; if (f && f.length) importFiles(f).then(function () { $('file').value = ''; }); };
     $('mSts').onclick = function () { drawer(false); if (!S.blocks.length) { toast('Impor blok dulu'); return; } HP.status.open(); };
+    $('mSrv').onclick = function () { drawer(false); if (!S.blocks.length) { toast('Impor blok dulu'); return; } HP.survei.open(); };
     $('mLog').onclick = function () { drawer(false); HP.halaman.log(); };
     $('bLost').onclick = function () { HP.halaman.lost(); };
     $('bInput').onclick = function () { if (!S.blocks.length) { toast('Impor blok dulu'); return; } HP.input.open('krj'); };
@@ -277,7 +287,7 @@
       map.locate({ setView: true, maxZoom: 18 });
     };
     idb().then(function () { return Promise.all([kget('blocks'), HP.pdf.ready, HP.D.load()]); }).then(function (r) {
-      HP.menu.build(); HP.warna.build();
+      HP.menu.build(); HP.warna.build(); HP.filt.init();
       if (r[0]) { S.blocks = r[0].blocks || []; S.master = r[0].master || null; }
       var mig = false; S.blocks.forEach(function (b) { if (b.st && !HP.D.stat.some(function (e) { return e.blok === b.name; })) { HP.D.addStat(b.name, 'awal', b.bln || HP.D.ymNow(), b.st); mig = true; } if (b.st) { b.st = ''; mig = true; } });
       if (mig) { HP.D.saveStat(); saveBlocks(); }

@@ -1,39 +1,98 @@
-/* HZ Plant - aturan warna blok (mode Peta): tahap, rencana (arsir + A/B/C), sedang dikerjakan (arsir silang), selesai terang 15 hari lalu redup tahap berikutnya, border = warna bulan */
+/* HZ Plant - aturan warna blok (mode Peta) dan analisis siklus per blok:
+   tahap, rencana (arsir + A/B/C), sedang dikerjakan (arsir silang), selesai terang 15 hari lalu redup tahap berikutnya,
+   survei Ulang (arsir + U), kunci tahap, border = warna bulan */
 (function () {
   'use strict';
-  var HP = window.HP = window.HP || {}, STG = ['pre', 'spot', 'p1', 'p2', 'p3'], idx = {}, cache = {};
+  var HP = window.HP = window.HP || {}, STG = ['pre', 'spot', 'p1', 'p2', 'p3'], idx = {}, cache = {}, byName = {};
   function hexA(h, a) { var n = parseInt(h.slice(1), 16); return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')'; }
   function parse(t) { var a = String(t).split('-'); return new Date(+a[0], +a[1] - 1, +a[2]); }
+  function today() { var n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()); }
   function build() {
-    var D = HP.D; idx = {}; cache = {};
+    var D = HP.D; idx = {}; cache = {}; byName = {};
     D.works.forEach(function (w) { (w.blok || []).forEach(function (b) { (idx[b.name] = idx[b.name] || []).push({ w: w, ha: +b.ha || 0 }); }); });
+    HP.blocks().forEach(function (b) { byName[b.name] = b; });
   }
-  function calc(blk) {
-    var D = HP.D, recs = idx[blk.name]; if (!recs) return null;
-    var from = D.cycleFrom(blk.name); if (from) recs = recs.filter(function (x) { return x.w.tgl >= from; }); if (!recs.length) return null;
-    var st = D.set.stage, S = -1, i, r, now = new Date(), t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    var o = { fill: null, alpha: 0, hatch: 0, hcol: null, letter: '', bcol: null };
-    recs.forEach(function (x) { if (x.w.jenis === 'krj') { var s = STG.indexOf(x.w.kat); if (s > S) S = s; } });
-    if (S >= 0) {
-      var cum = 0, tanpa = false, last = '';
-      recs.forEach(function (x) { if (x.w.jenis === 'krj' && x.w.kat === STG[S]) { cum += x.ha; if (x.w.cara === 'tanpa') tanpa = true; if (x.w.tgl > last) last = x.w.tgl; } });
-      var done = tanpa || cum >= (+blk.ha || 0) - 0.05;
-      o.bcol = D.set.month[+last.slice(5, 7) - 1];
-      if (!done) { o.fill = st[STG[S]]; o.alpha = 0.55; o.hatch = 2; o.hcol = st[STG[S]]; }
-      else {
-        var days = Math.floor((t0 - parse(last)) / 864e5);
-        if (tanpa || days > 15) { if (S + 1 <= 4) { o.fill = st[STG[S + 1]]; o.alpha = 0.28; } }
-        else { o.fill = st[STG[S]]; o.alpha = 0.7; }
+  // analisis satu blok pada siklus berjalan
+  function analyze(blk) {
+    var D = HP.D, all = idx[blk.name] || [], from = D.cycleFrom(blk.name);
+    var recs = from ? all.filter(function (x) { return x.w.tgl >= from; }) : all;
+    var sv = D.survOf(blk.name).filter(function (x) { return !from || x.tgl >= from; });
+    var A = { blk: blk, recs: recs, S: -1, cum: [0, 0, 0, 0, 0], last: ['', '', '', '', ''], lastW: null, tanpa: [false, false, false, false, false], pend: [null, null, null, null, null], ulangN: [0, 0, 0, 0, 0], plan: null, area: +blk.ha || 0 };
+    recs.forEach(function (x) {
+      if (x.w.jenis !== 'krj') return;
+      var k = STG.indexOf(x.w.kat); if (k < 0) return;
+      if (k > A.S) A.S = k;
+      A.cum[k] += x.ha; if (x.w.tgl > A.last[k]) { A.last[k] = x.w.tgl; if (k === A.S || !A.lastW) A.lastW = x.w; }
+      if (x.w.cara === 'tanpa') A.tanpa[k] = true;
+    });
+    if (A.S >= 0) { var lw = null; recs.forEach(function (x) { if (x.w.jenis === 'krj' && STG.indexOf(x.w.kat) === A.S && (!lw || x.w.tgl >= lw.tgl)) lw = x.w; }); A.lastW = lw; }
+    // survei: Ulang yang belum selesai diulang
+    var k;
+    for (k = 0; k < 5; k++) {
+      var s = sv.filter(function (x) { return x.kat === STG[k]; }); if (!s.length) continue;
+      s.forEach(function (x) { if (x.hasil === 'ulang') A.ulangN[k]++; });
+      var ls = s[s.length - 1]; A.sv = A.sv || {}; A.sv[k] = ls;
+      if (ls.hasil === 'ulang') {
+        var rep = 0; recs.forEach(function (x) { if (x.w.jenis === 'krj' && x.w.kat === STG[k] && x.w.tgl > ls.tgl) rep += x.ha; });
+        var need = (+ls.pct || 100) / 100 * A.area;
+        if (rep < need - 0.05) A.pend[k] = { need: need, cum: rep, sv: ls };
       }
     }
-    var pl = null;
-    recs.forEach(function (x) { if (x.w.jenis === 'rcn' && STG.indexOf(x.w.kat) > S && (!pl || x.w.tgl > pl.tgl)) pl = x.w; });
-    if (pl) { if (!o.hatch) o.hatch = 1; o.hcol = st[pl.kat]; o.letter = D.abc(pl.tgl); if (!o.bcol) o.bcol = st[pl.kat]; }
-    return (o.fill || o.hatch || o.bcol) ? o : null;
+    // rencana yang masih berlaku: tahap lebih lanjut dari tahap berjalan
+    recs.forEach(function (x) { if (x.w.jenis === 'rcn' && STG.indexOf(x.w.kat) > A.S && (!A.plan || x.w.tgl > A.plan.tgl)) A.plan = x.w; });
+    // selesai?
+    A.done = A.S >= 0 && !A.pend[A.S] && (A.tanpa[A.S] || A.cum[A.S] >= A.area - 0.05);
+    A.days = A.S >= 0 && A.last[A.S] ? Math.floor((today() - parse(A.last[A.S])) / 864e5) : -1;
+    // perlu survei: Post 1-3 selesai, hari 3-10, belum disurvei sesudah pengerjaan terakhir
+    A.needSurvey = false;
+    if (A.S >= 2 && A.done && !A.tanpa[A.S] && A.lastW) {
+      var nonchem = A.S === 2 && A.lastW.cara === 'mekanis' && A.lastW.kim === false;
+      var surveyed = sv.some(function (x) { return x.kat === STG[A.S] && x.tgl >= A.last[A.S]; });
+      if (!nonchem && !surveyed && A.days >= 3 && A.days <= 10) A.needSurvey = true;
+    }
+    return A;
+  }
+  function info(name) { var b = byName[name]; if (!b) return null; return analyze(b); }
+  function calc(blk) {
+    var D = HP.D, st = D.set.stage, A = analyze(blk);
+    if (!A.recs.length) return null;
+    var o = { S: A.S, plan: A.plan ? STG.indexOf(A.plan.kat) : -1, done: A.done, fill: null, alpha: 0, hatch: 0, hcol: null, letter: '', bcol: null, ulang: false, need: A.needSurvey, lastW: A.lastW, A: A };
+    if (A.S >= 0) {
+      o.bcol = D.set.month[+A.last[A.S].slice(5, 7) - 1];
+      var pe = A.pend[A.S];
+      if (pe) { o.ulang = true; o.fill = st[STG[A.S]]; o.alpha = 0.22; o.hatch = pe.cum > 0 ? 2 : 1; o.hcol = st[STG[A.S]]; o.letter = 'U'; }
+      else if (!A.done) { o.fill = st[STG[A.S]]; o.alpha = 0.55; o.hatch = 2; o.hcol = st[STG[A.S]]; }
+      else if (A.tanpa[A.S] || A.days > 15) { if (A.S + 1 <= 4) { o.fill = st[STG[A.S + 1]]; o.alpha = 0.28; } }
+      else { o.fill = st[STG[A.S]]; o.alpha = 0.7; }
+      for (var k = 0; k < A.S; k++) if (A.pend[k]) { o.ulang = true; if (!o.hatch) { o.hatch = 1; o.hcol = st[STG[k]]; } if (!o.letter) o.letter = 'U'; }
+    }
+    if (A.plan) { var pk = STG.indexOf(A.plan.kat); if (!o.hatch) { o.hatch = 1; o.hcol = st[A.plan.kat]; } if (!o.letter) o.letter = D.abc(A.plan.tgl); if (!o.bcol) o.bcol = st[A.plan.kat]; }
+    return o;
+  }
+  // tahap yang terkunci (sudah terlewati) untuk sekumpulan blok: terkunci bila terlewati oleh SEMUA blok
+  function lock(names) {
+    var lk = [true, true, true, true, true], any = false;
+    names.forEach(function (n) {
+      var A = info(n); if (!A) return; any = true;
+      for (var k = 0; k < 5; k++) if (!(k < A.S && !A.pend[k])) lk[k] = false;
+    });
+    return any ? lk : [false, false, false, false, false];
+  }
+  // jumlah ha per tahap: rencana dan dikerjakan, untuk blok yang lolos fn
+  function stats(fn) {
+    var r = { rcn: [0, 0, 0, 0, 0], krj: [0, 0, 0, 0, 0], n: 0, ha: 0 };
+    HP.blocks().forEach(function (b) {
+      if (fn && !fn(b)) return;
+      var A = analyze(b); if (!A.recs.length) return;
+      if (A.plan) r.rcn[STG.indexOf(A.plan.kat)] += A.area;
+      for (var k = 0; k < 5; k++) if (A.cum[k] > 0 || A.tanpa[k]) r.krj[k] += Math.min(A.cum[k] || A.area, A.area);
+    });
+    return r;
   }
   HP.warna = {
     build: build,
     get: function (blk) { var n = blk.name; if (!(n in cache)) cache[n] = calc(blk); return cache[n]; },
+    info: info, lock: lock, stats: stats, analyze: analyze, STG: STG,
     rgba: hexA
   };
 })();
