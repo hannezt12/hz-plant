@@ -37,7 +37,7 @@
     // blok
     h += '<div class="bl">' + (editing ? '' : '<label>Blok<input id="iBl" placeholder="Ketik nomor blok" autocomplete="off" autocapitalize="characters"></label><div id="iSg"></div><button class="btn sec" data-pick="1">Pilih di peta</button>');
     F.blok.forEach(function (b, i) { h += '<div class="chip' + (bad.indexOf(b.name) >= 0 ? ' red' : '') + '"><b>' + esc(b.name) + '</b><span>ha</span><input type="number" inputmode="decimal" step="0.01" data-b="' + i + '" value="' + esc(b.ha) + '">' + (editing ? '' : '<button class="x" data-bx="' + i + '" aria-label="Hapus">' + HP.ic('close') + '</button>') + '</div>'; });
-    h += (bad.length && !editing ? '<div class="warn">' + bad.length + ' blok sudah melewati ' + esc(D.katName(F.kat)) + ': ' + esc(bad.join(', ')) + '. Hapus blok merah atau ganti kategori.</div>' : '') + '<div class="muted">Total ' + D.fmt(totalHa()) + ' ha' + (F.blok.length ? ' (' + F.blok.length + ' blok)' : '') + '</div></div>';
+    h += (bad.length && !editing ? '<div class="warn">' + bad.length + ' blok belum bisa ke ' + esc(D.katName(F.kat)) + ' (sudah lewat atau belum terbuka): ' + esc(bad.join(', ')) + '. Hapus blok merah atau ganti kategori.</div>' : '') + '<div class="muted">Total ' + D.fmt(totalHa()) + ' ha' + (F.blok.length ? ' (' + F.blok.length + ' blok)' : '') + '</div></div>';
     h += '<div class="g2">' + lab('Tanggal', '<input type="date" data-f="tgl" value="' + esc(F.tgl) + '">') + lab('Kategori', '<select data-f="kat"' + (F.blok.length ? '' : ' disabled') + '>' + D.KAT.map(function (k, qi) { return '<option value="' + k[0] + '"' + (F.kat === k[0] ? ' selected' : '') + (lk[qi] ? ' disabled' : '') + '>' + k[1] + '</option>'; }).join('') + '</select>') + '</div>';
     var cn = c === 'manual' ? 'Manual' : c === 'mekanis' ? 'Mekanis' : 'Tanpa';
     h += '<div class="g2"><label>Cara<button class="btn cy" data-cy="cara">' + cn + HP.ic('sync', 20) + '</button></label>' + (c === 'mekanis' ? '<label>Jenis<button class="btn cy" data-cy="kim">' + (kim ? 'Chemical' : 'Non-chemical') + HP.ic('sync', 20) + '</button></label>' : '<span></span>') + '</div>';
@@ -121,7 +121,7 @@
   function save() {
     if (!F.tgl) { HP.toast('Isi tanggal'); return; }
     if (!F.blok.length) { HP.toast('Pilih minimal 1 blok'); return; }
-    if (!editing) { var ki = D.KAT.map(function (k) { return k[0]; }).indexOf(F.kat); if (F.blok.some(function (b) { return HP.warna.passed(b.name, ki); })) { HP.toast('Ada blok yang sudah melewati kategori ini'); return; } }
+    if (!editing) { var ki = D.KAT.map(function (k) { return k[0]; }).indexOf(F.kat); if (F.blok.some(function (b) { return HP.warna.passed(b.name, ki); })) { HP.toast('Ada blok yang belum bisa ke kategori ini'); return; } }
     var w = { jenis: F.jenis, tgl: F.tgl, kat: F.kat, cara: F.cara, cat: F.cat.trim(), blok: F.blok.map(function (b) { return { name: b.name, ha: +String(b.ha).replace(',', '.') || 0 }; }) };
     var kim = F.cara === 'mekanis' ? F.kim : (F.cara === 'manual');
     if (F.cara === 'mekanis') { w.kim = F.kim; w.impl = F.impl; }

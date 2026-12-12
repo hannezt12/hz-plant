@@ -69,9 +69,14 @@
     if (A.plan) { var pk = STG.indexOf(A.plan.kat); if (!o.hatch) { o.hatch = 1; o.hcol = st[A.plan.kat]; } if (!o.letter) o.letter = D.abc(A.plan.tgl); if (!o.bcol) o.bcol = st[A.plan.kat]; }
     return o;
   }
-  // tahap k sudah terlewati oleh blok ini (Ulang yang belum selesai dianggap belum terlewati)
-  function passed(name, k) { var A = info(name); return !!A && k < A.S && !A.pend[k]; }
-  // tahap yang terkunci untuk sekumpulan blok: terkunci bila terlewati oleh SEMUA blok
+  // tahap tertutup bila selesai (ha penuh atau "tanpa") atau terlewati tahap berikutnya; Ulang yang belum selesai = belum tertutup
+  function closed(A, k) { if (A.pend[k]) return false; return k < A.S || A.tanpa[k] || (A.area > 0 && A.cum[k] >= A.area - 0.05); }
+  // jendela 3 tahap: mulai dari tahap pertama yang belum tertutup
+  function win(A) { var w = 0; while (w < 5 && closed(A, w)) w++; return w; }
+  // '' = boleh; 'lewat' = sudah tertutup; 'jauh' = belum terbuka
+  function reason(name, k) { var A = info(name); if (!A) return ''; if (closed(A, k)) return 'lewat'; return k > win(A) + 2 ? 'jauh' : ''; }
+  function passed(name, k) { return reason(name, k) !== ''; }
+  // tahap terkunci untuk sekumpulan blok: terkunci bila tidak boleh untuk SEMUA blok
   function lock(names) {
     var lk = [true, true, true, true, true];
     if (!names.length) return [false, false, false, false, false];
@@ -92,7 +97,7 @@
   HP.warna = {
     build: build,
     get: function (blk) { var n = blk.name; if (!(n in cache)) cache[n] = calc(blk); return cache[n]; },
-    info: info, lock: lock, passed: passed, stats: stats, analyze: analyze, STG: STG,
+    info: info, lock: lock, passed: passed, reason: reason, stats: stats, analyze: analyze, STG: STG,
     rgba: hexA
   };
 })();
