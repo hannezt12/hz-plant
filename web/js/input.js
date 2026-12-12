@@ -11,12 +11,12 @@
   // kolom ketik-saran: ketik nama / NIP / no unit, saran muncul (lihat ta())
   function sel(f, key, val, i, k) {
     var at = i == null ? ' data-f="' + f + '"' : ' data-a="' + f + '" data-i="' + i + '" data-k="' + k + '"';
-    return '<input class="tai"' + at + ' data-l="' + key + '" value="' + esc(val) + '" placeholder="' + (D.FLD[key] && D.FLD[key][0][0] === 'nama' ? 'Ketik nama / NIP' : 'Ketik no unit') + '" autocomplete="off">';
+    return '<input class="tai"' + at + ' data-l="' + key + '" value="' + esc(val) + '" placeholder="Pilih" readonly autocomplete="off">';
   }
   function lab(t, h) { return '<label>' + t + h + '</label>'; }
   function totalHa() { return F.blok.reduce(function (s, b) { return s + (+b.ha || 0); }, 0); }
   function herbSel(r, i) {
-    return '<input class="tai" data-a="herb" data-i="' + i + '" data-k="n" data-l="herb" value="' + esc(r.n) + '" placeholder="Ketik herbisida / kode" autocomplete="off">';
+    return '<input class="tai" data-a="herb" data-i="' + i + '" data-k="n" data-l="herb" value="' + esc(r.n) + '" placeholder="Pilih" readonly autocomplete="off">';
   }
   function satOf(n) { var l = D.lists.herb || []; for (var i = 0; i < l.length; i++) if (l[i].n === n) return l[i].sat; return 'liter'; }
 
@@ -57,7 +57,7 @@
     return '<div class="ph">' + ttl + '</div><div class="pb">' + h + '</div><div class="pf">' + (editing ? '<div class="g3f"><button class="btn sec" data-close="1">Batal</button><button class="btn dng" data-del="1">Hapus</button><button class="btn" data-save="1">Simpan</button></div>' : '<div class="g2"><button class="btn sec" data-close="1">Batal</button><button class="btn" data-save="1"' + (bad.length || !F.blok.length ? ' disabled' : '') + '>Simpan</button></div>') + '</div>';
   }
   function marks() { var m = {}; F.blok.forEach(function (b) { m[b.name] = 1; }); HP.blokmap.mark(HP.blocks().filter(function (b) { return m[b.name]; })); }
-  function render() { taHide(); var o = root.querySelector('.pb'), sc = o ? o.scrollTop : 0, fo = document.activeElement && document.activeElement.id === 'iBl'; root.innerHTML = '<div>' + view() + '</div>'; root.querySelector('.pb').scrollTop = sc; sug(); marks(); }
+  function render() { pkClose(); var o = root.querySelector('.pb'), sc = o ? o.scrollTop : 0, fo = document.activeElement && document.activeElement.id === 'iBl'; root.innerHTML = '<div>' + view() + '</div>'; root.querySelector('.pb').scrollTop = sc; sug(); marks(); }
   function sug() {
     var q = (document.getElementById('iBl') || {}).value; q = (q || '').replace(/\s+/g, '').toUpperCase(); var box = document.getElementById('iSg'); if (!box) return;
     var r = [], have = {}; F.blok.forEach(function (b) { have[b.name] = 1; });
@@ -71,34 +71,49 @@
   function onInput(e) {
     var t = e.target, f = t.getAttribute('data-f'), a = t.getAttribute('data-a'), b = t.getAttribute('data-b');
     if (t.id === 'iBl') { sug(); return; }
-    if (t.getAttribute('data-l')) ta(t);
     if (b != null) { F.blok[+b].ha = t.value; return; }
     if (a) { if (t.value === '__new') return; F[a][+t.getAttribute('data-i')][t.getAttribute('data-k')] = t.value; return; }
     if (f) { if (t.value === '__new') return; F[f] = t.value; }
   }
-  // saran untuk kolom data-l: cocok dengan kunci (nama / no unit) atau keterangan (NIP, nama unit, no aset, kode item)
-  var taBox = null, taEl = null;
-  function taHide() { if (taBox) taBox.remove(); taBox = null; taEl = null; }
+  // kolom pilihan: tidak bisa tulis bebas. Tap kolom -> panel pilih (daftar + kolom cari tepat di atas keyboard)
+  var pkEl = null, pkBox = null;
   function setVal(t, v) {
     var a = t.getAttribute('data-a'), f = t.getAttribute('data-f'); t.value = v;
     if (a) F[a][+t.getAttribute('data-i')][t.getAttribute('data-k')] = v; else if (f) F[f] = v;
   }
-  function ta(t) {
-    var key = t.getAttribute('data-l'), q = String(t.value).replace(/\s+/g, '').toLowerCase(), arr = D.lists[key] || [], m = [];
-    arr.forEach(function (it) {
-      var kk = D.keyOf(key, it), hh = D.hint(key, it), hay = (kk + ' ' + (typeof it === 'string' ? '' : Object.keys(it).map(function (z) { return it[z]; }).join(' '))).replace(/\s+/g, '').toLowerCase();
-      if (!q || hay.indexOf(q) >= 0) m.push([kk, hh, kk.replace(/\s+/g, '').toLowerCase().indexOf(q) === 0 ? 0 : 1]);
+  function pkClose() { if (pkBox) pkBox.remove(); pkBox = null; pkEl = null; }
+  function pkItems(key, q) {
+    q = String(q || '').replace(/\s+/g, '').toLowerCase(); var m = [];
+    (D.lists[key] || []).forEach(function (it) {
+      var kk = D.keyOf(key, it), hay = (kk + ' ' + (typeof it === 'string' ? '' : Object.keys(it).map(function (z) { return it[z]; }).join(' '))).replace(/\s+/g, '').toLowerCase();
+      if (!q || hay.indexOf(q) >= 0) m.push([kk, D.hint(key, it), kk.replace(/\s+/g, '').toLowerCase().indexOf(q) === 0 ? 0 : 1]);
     });
-    m.sort(function (a, b) { return a[2] - b[2]; }); m = m.slice(0, 6);
-    taHide(); if (!m.length || (m.length === 1 && m[0][0] === t.value && !m[0][1])) return;
-    taEl = t; taBox = document.createElement('div'); taBox.id = 'taBox';
-    taBox.innerHTML = m.map(function (x, n) { return '<button data-n="' + n + '"><b>' + esc(x[0]) + '</b>' + (x[1] ? '<span>' + esc(x[1]) + '</span>' : '') + '</button>'; }).join('');
-    document.body.appendChild(taBox);
-    taBox.onmousedown = function (e) { e.preventDefault(); };
-    taBox.onclick = function (e) {
-      var b = e.target.closest && e.target.closest('button'); if (!b) return;
-      var v = m[+b.getAttribute('data-n')][0]; setVal(taEl, v); var again = taEl.getAttribute('data-k') === 'n'; taHide(); if (again) render();
+    m.sort(function (x, y) { return x[2] - y[2]; }); return m;
+  }
+  function pkOpen(t) {
+    pkClose(); pkEl = t; var key = t.getAttribute('data-l'), lbl = (t.parentNode.firstChild.textContent || '').trim() || 'Pilih';
+    pkBox = document.createElement('div'); pkBox.id = 'pk';
+    pkBox.innerHTML = '<div class="pkb"><div class="pkh"><b>' + esc(lbl) + '</b><button data-pc="1" aria-label="Tutup">' + HP.ic('close') + '</button></div><div class="pkl"></div><div class="pks"><input id="pkQ" placeholder="Ketik untuk mencari" autocomplete="off"></div></div>';
+    document.body.appendChild(pkBox);
+    function fill() {
+      var m = pkItems(key, document.getElementById('pkQ').value), h = '';
+      if (t.value) h += '<button class="pkc" data-pn="-1">Kosongkan pilihan</button>';
+      if (!(D.lists[key] || []).length) h += '<div class="muted" style="padding:12px">Daftar kosong. Isi dulu di Menu \u203A Daftar pilihan.</div>';
+      else if (!m.length) h += '<div class="muted" style="padding:12px">Tidak ada yang cocok.</div>';
+      m.forEach(function (x, n) { h += '<button data-pn="' + n + '"><b>' + esc(x[0]) + '</b>' + (x[1] ? '<span>' + esc(x[1]) + '</span>' : '') + '</button>'; });
+      var l = pkBox.querySelector('.pkl'); l.innerHTML = h; l._m = m;
+    }
+    fill();
+    document.getElementById('pkQ').oninput = fill;
+    pkBox.onmousedown = function (e) { if (e.target.closest && e.target.closest('.pkl button')) e.preventDefault(); };
+    pkBox.onclick = function (e) {
+      var b = e.target.closest && e.target.closest('button');
+      if (e.target === pkBox || (b && b.getAttribute('data-pc'))) { pkClose(); return; }
+      if (!b || b.getAttribute('data-pn') == null) return;
+      var n = +b.getAttribute('data-pn'), v = n < 0 ? '' : pkBox.querySelector('.pkl')._m[n][0], again = pkEl.getAttribute('data-k') === 'n';
+      setVal(pkEl, v); pkClose(); if (again) render();
     };
+    setTimeout(function () { var q = document.getElementById('pkQ'); if (q) q.focus(); }, 60);
   }
   function onChange(e) {
     var t = e.target; if (t.value === '__new') {
@@ -115,6 +130,7 @@
     if (t.getAttribute('data-f') === 'kat' || t.getAttribute('data-k') === 'n') render();
   }
   function onClick(e) {
+    var tt = e.target.closest ? e.target.closest('.tai') : null; if (tt) { tt.blur(); pkOpen(tt); return; }
     var t = e.target.closest ? e.target.closest('button') : null; if (!t) { if (e.target === root) close(); return; }
     var g = function (n) { return t.getAttribute(n); };
     if (g('data-j')) { F = fresh(g('data-j'), F); render(); return; }
@@ -162,12 +178,12 @@
     if (!editing || !confirm('Hapus catatan blok ' + editing.name + '?')) return;
     D.delWorkBlock(editing.id, editing.name).then(function () { HP.toast('Catatan dihapus'); close(); if (HP.afterWork) HP.afterWork(); });
   }
-  function close() { taHide(); editing = null; if (HP.pick) HP.pick = null; var b = document.getElementById('pickBar'); if (b) b.remove(); HP.blokmap.mark([]); if (root) root.remove(); root = null; }
+  function close() { pkClose(); editing = null; if (HP.pick) HP.pick = null; var b = document.getElementById('pickBar'); if (b) b.remove(); HP.blokmap.mark([]); if (root) root.remove(); root = null; }
   HP.input = {
     open: function (jenis) {
       if (root) close(); editing = null;
       F = fresh(jenis || 'krj'); root = document.createElement('div'); root.className = 'cfm bpf inp'; document.body.appendChild(root);
-      root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onChange); root.addEventListener('focusin', function (e) { if (e.target.getAttribute && e.target.getAttribute('data-l')) ta(e.target); else taHide(); }); root.addEventListener('focusout', function () { setTimeout(taHide, 120); });
+      root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onChange);
       render();
     },
     edit: function (id, name) {
@@ -176,9 +192,9 @@
       var c = JSON.parse(JSON.stringify(w)); c.blok = [{ name: b.name, ha: b.ha }]; if (!c.apl || !c.apl.length) c.apl = [{ unit: '', driver: '' }]; if (!c.herb || !c.herb.length) c.herb = [{ n: '', dose: '' }];
       F = fresh(w.jenis, c); F.kim = w.kim !== false; editing = { id: id, name: name };
       root = document.createElement('div'); root.className = 'cfm bpf inp'; document.body.appendChild(root);
-      root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onChange); root.addEventListener('focusin', function (e) { if (e.target.getAttribute && e.target.getAttribute('data-l')) ta(e.target); else taHide(); }); root.addEventListener('focusout', function () { setTimeout(taHide, 120); });
+      root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onChange);
       render();
     },
-    isOpen: function () { return !!root; }, close: close, picking: function () { return picking; }
+    isOpen: function () { return !!root; }, pkOpen: function () { return !!pkBox; }, pkClose: pkClose, close: close, picking: function () { return picking; }
   };
 })();
