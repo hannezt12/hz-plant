@@ -75,6 +75,17 @@
   function win(A) { var w = 0; while (w < 5 && closed(A, w)) w++; return w; }
   // '' = boleh; 'lewat' = sudah tertutup; 'jauh' = belum terbuka
   function reason(name, k) { var A = info(name); if (!A) return ''; if (closed(A, k)) return 'lewat'; return k > win(A) + 2 ? 'jauh' : ''; }
+  function addDays(t, n) { var d = parse(t); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  // rencana tahap k pada tanggal tgl harus >= 7 hari setelah tanggal terakhir tahap-tahap sebelumnya (dikerjakan bila ada, rencana bila belum); '' = boleh, selain itu tanggal paling cepat
+  function gap(name, k, tgl) {
+    var A = info(name); if (!A || !tgl) return ''; var ref = '', j;
+    for (j = 0; j < k; j++) {
+      var d = A.last[j];
+      if (!d) A.recs.forEach(function (x) { if (x.w.jenis === 'rcn' && x.w.kat === STG[j] && x.w.tgl > (d || '')) d = x.w.tgl; });
+      if (d && d > ref) ref = d;
+    }
+    if (!ref) return ''; var min = addDays(ref, 7); return tgl < min ? min : '';
+  }
   function passed(name, k) { return reason(name, k) !== ''; }
   // tahap terkunci untuk sekumpulan blok: terkunci bila tidak boleh untuk SEMUA blok
   function lock(names) {
@@ -97,7 +108,7 @@
   HP.warna = {
     build: build,
     get: function (blk) { var n = blk.name; if (!(n in cache)) cache[n] = calc(blk); return cache[n]; },
-    info: info, lock: lock, passed: passed, reason: reason, stats: stats, analyze: analyze, STG: STG,
+    info: info, gap: gap, lock: lock, passed: passed, reason: reason, stats: stats, analyze: analyze, STG: STG,
     rgba: hexA
   };
 })();

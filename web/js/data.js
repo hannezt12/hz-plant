@@ -27,11 +27,33 @@
   D.norm = function () {
     Object.keys(KEY).forEach(function (k) {
       D.lists[k] = (D.lists[k] || []).map(function (x) {
-        if (typeof x !== 'string') { if (k === 'herb') { x.item = x.item || ''; x.kode = x.kode || ''; } return x; }
+        if (typeof x !== 'string') { if (k === 'herb') { x.item = x.item || ''; x.kode = x.kode || ''; } if (k === 'vendor' && !Array.isArray(x.sub)) x.sub = []; return x; }
         if (k === 'herb') return { n: x, item: '', kode: '', sat: 'liter' };
-        return KEY[k] === 'nama' ? { nama: x, nip: '' } : { no: x, nama: '', ket: '', aset: '' };
+        return KEY[k] === 'nama' ? (k === 'vendor' ? { nama: x, nip: '', sub: [] } : { nama: x, nip: '' }) : { no: x, nama: '', ket: '', aset: '' };
       });
     });
+  };
+
+  // ---------- kembar, no aset, salinan rincian ----------
+  D.nk = function (t) { return String(t == null ? '' : t).replace(/\s+/g, '').toLowerCase(); };
+  var UNITS = ['unitApl', 'unitTgk', 'implKim', 'implNon']; D.UNITS = UNITS;
+  D.asetOwner = function (aset, except) {   // pemilik no aset di 4 daftar unit (selain item `except`)
+    var a = D.nk(aset); if (!a) return null;
+    for (var i = 0; i < UNITS.length; i++) { var arr = D.lists[UNITS[i]] || []; for (var j = 0; j < arr.length; j++) if (arr[j] !== except && D.nk(arr[j].aset) === a) return { k: UNITS[i], it: arr[j] }; }
+    return null;
+  };
+  function find(k, key) { var arr = D.lists[k] || []; for (var i = 0; i < arr.length; i++) if (D.keyOf(k, arr[i]) === key) return arr[i]; return null; }
+  function cp(o) { return o ? JSON.parse(JSON.stringify(o)) : null; }
+  D.snap = function (w) {   // salinan rincian saat catatan dibuat; riwayat tidak berubah walau daftar diubah
+    var d = {}, v;
+    if (w.pengawas) d.pengawas = cp(find('pengawas', w.pengawas));
+    if (w.vendor) { v = cp(find('vendor', w.vendor)); if (v) { var sb = (v.sub || []).filter(function (x) { return x.nama === w.sub; })[0]; v.sub = sb ? [sb] : []; } d.vendor = v; }
+    if (w.impl) d.impl = cp(find(w.kim === false ? 'implNon' : 'implKim', w.impl));
+    if (w.unitTgk) d.unitTgk = cp(find('unitTgk', w.unitTgk));
+    if (w.driverTgk) d.driverTgk = cp(find('driver', w.driverTgk));
+    if (w.apl && w.apl.length) d.apl = w.apl.map(function (r) { return { unit: cp(find('unitApl', r.unit)), driver: cp(find('driver', r.driver)) }; });
+    if (w.herb && w.herb.length) d.herb = w.herb.map(function (h) { return cp(find('herb', h.n)); });
+    return d;
   };
 
   D.load = function () {
@@ -86,7 +108,7 @@
     if (w.cara === 'mekanis') t += ' ' + (w.kim ? 'chemical' : 'non-chemical') + (w.impl ? ' (' + w.impl + ')' : '');
     if (b) t += ' · ' + b.name + ' ' + D.fmt(b.ha) + ' ha';
     if (w.pengawas) t += ' · pengawas ' + w.pengawas;
-    if (w.vendor) t += ' · ' + w.vendor + (w.tenaga ? ' ' + w.tenaga + ' org' : '');
+    if (w.vendor) t += ' · ' + w.vendor + (w.sub ? ' / ' + w.sub : '') + (w.tenaga ? ' ' + w.tenaga + ' org' : '');
     if (w.unitTgk) t += ' · tangki ' + w.unitTgk + (w.driverTgk ? '/' + w.driverTgk : '');
     if (w.apl && w.apl.length) t += ' · ' + w.apl.map(function (r) { return r.unit + (r.driver ? '/' + r.driver : ''); }).join(', ');
     if (w.herb && w.herb.length) t += ' · ' + w.herb.map(function (h) { return h.n + ' ' + h.dose + '/ha'; }).join(', ');

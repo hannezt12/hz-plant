@@ -196,3 +196,12 @@ button.hi.lo{width:100%;border:0;background:#F3F4F6;text-align:left;font-family:
 .cmh{display:flex;flex-direction:column}.cmh b{font-size:16px}.cmh span{font-size:12px;color:#4B5563}
 .cmb input{height:46px;border:1px solid #9CA3AF;border-radius:12px;padding:0 14px;font-size:16px;font-family:inherit;box-sizing:border-box;width:100%}
 .cmb .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+/* v0.9.0 editor daftar: semua kolom sekaligus */
+.cmb{max-height:100%;box-sizing:border-box}
+.cmf{overflow:auto;display:flex;flex-direction:column;gap:8px;min-height:0;-webkit-overflow-scrolling:touch}
+.cmf>label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:#4B5563}
+.cmf .hh{padding-top:4px}
+.cmb .ab{width:36px;height:36px;border-radius:18px}
+.g3s{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px;gap:6px;align-items:center}
+.g3s .x{width:40px;height:40px;border:0;background:transparent;display:flex;align-items:center;justify-content:center}
+#fo .sb{padding-left:26px;font-size:13px}

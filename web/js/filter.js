@@ -1,7 +1,7 @@
 /* HZ Plant - filter peta (mode Peta): panel utama (tahap, bulan, perlu survei, ulang) + 4 tombol (PC/RC, Umur, Vendor, Cara) */
 (function () {
   'use strict';
-  var HP = window.HP = window.HP || {}, D = HP.D, S = { st: [], bulan: '', srv: false, ulang: false, pc: '', umur: '', vendor: '', cara: '' }, memo = {}, panel, btns, fb, back, pop;
+  var HP = window.HP = window.HP || {}, D = HP.D, S = { st: [], bulan: '', srv: false, ulang: false, pc: '', umur: '', vendor: '', sub: '', cara: '' }, memo = {}, panel, btns, fb, back, pop;
   var NM = ['Pre', 'Spot', 'Post 1', 'Post 2', 'Post 3'];
   var UM = [['0-3', '0-3 bulan', 0, 3], ['4-6', '4-6 bulan', 4, 6], ['7-9', '7-9 bulan', 7, 9], ['10-12', '10-12 bulan', 10, 12], ['13+', 'Lebih dari 12 bulan', 13, 999]];
   var CR = [['manual', 'Manual'], ['mek-kim', 'Mekanis chemical'], ['mek-non', 'Mekanis non-chemical'], ['tanpa', 'Tanpa']];
@@ -20,6 +20,7 @@
     if (S.pc) { var s = D.status(b.name).st || ''; if (S.pc === 'PC' ? s !== 'PC' : s.indexOf('RC') !== 0) return false; }
     if (S.umur) { var m = ageM(b.name), u = UM.filter(function (x) { return x[0] === S.umur; })[0]; if (m < 0 || m < u[2] || m > u[3]) return false; }
     if (S.vendor && !(w && w.vendor === S.vendor)) return false;
+    if (S.sub && !(w && w.sub === S.sub)) return false;
     if (S.cara && caraKey(w) !== S.cara) return false;
     return true;
   }
@@ -66,24 +67,24 @@
     var b = t.closest ? t.closest('button') : null; if (!b) return;
     if (b.getAttribute('data-st') != null) { var i = +b.getAttribute('data-st'), k = S.st.indexOf(i); if (k >= 0) S.st.splice(k, 1); else S.st.push(i); changed(); }
     else if (b.getAttribute('data-tg')) { var g = b.getAttribute('data-tg'); S[g] = !S[g]; changed(); }
-    else if (b.getAttribute('data-reset')) { S = { st: [], bulan: '', srv: false, ulang: false, pc: '', umur: '', vendor: '', cara: '' }; changed(); }
+    else if (b.getAttribute('data-reset')) { S = { st: [], bulan: '', srv: false, ulang: false, pc: '', umur: '', vendor: '', sub: '', cara: '' }; changed(); }
   }
   function opts(key) {
     if (key === 'pc') return [['PC', 'PC'], ['RC', 'RC']];
     if (key === 'umur') return UM.map(function (x) { return [x[0], x[1]]; });
-    if (key === 'vendor') return D.keys('vendor').map(function (x) { return [x, x]; });
+    if (key === 'vendor') { var r = []; (D.lists.vendor || []).forEach(function (v) { r.push([v.nama, v.nama, '']); (v.sub || []).forEach(function (s) { r.push([s.nama, s.nama, v.nama]); }); }); return r; }
     return CR;
   }
   function closePop() { if (pop) pop.remove(); pop = null; }
   function onBtn(e) {
     var b = e.target.closest ? e.target.closest('button') : null; if (!b) return;
-    if (b.getAttribute('data-fx')) { S[b.getAttribute('data-fx')] = ''; closePop(); changed(); return; }
+    if (b.getAttribute('data-fx')) { S[b.getAttribute('data-fx')] = ''; if (b.getAttribute('data-fx') === 'vendor') S.sub = ''; closePop(); changed(); return; }
     var key = b.getAttribute('data-fb'); if (!key) return;
     var had = pop && pop._k === key; closePop(); if (had) return;
     var o = opts(key); pop = document.createElement('div'); pop.id = 'fo'; pop._k = key;
     var r = b.getBoundingClientRect(); pop.style.bottom = Math.max(8, innerHeight - r.bottom) + 'px';
-    pop.innerHTML = o.length ? o.map(function (x) { return '<button data-v="' + esc(x[0]) + '" class="' + (S[key] === x[0] ? 'on' : '') + '">' + esc(x[1]) + '</button>'; }).join('') : '<span class="muted">Belum ada vendor di daftar</span>';
-    pop.onclick = function (ev) { var v = ev.target.closest && ev.target.closest('button'); if (!v) return; S[key] = v.getAttribute('data-v'); closePop(); changed(); };
+    pop.innerHTML = o.length ? o.map(function (x) { var isSub = key === 'vendor' && x[2]; return '<button data-v="' + esc(x[0]) + '"' + (isSub ? ' data-p="' + esc(x[2]) + '" class="sb ' + (S.sub === x[0] && S.vendor === x[2] ? 'on' : '') + '"' : ' class="' + (S[key] === x[0] && !S.sub ? 'on' : '') + '"') + '>' + (isSub ? '\u21B3 ' : '') + esc(x[1]) + '</button>'; }).join('') : '<span class="muted">Belum ada vendor di daftar</span>';
+    pop.onclick = function (ev) { var v = ev.target.closest && ev.target.closest('button'); if (!v) return; if (key === 'vendor') { var p = v.getAttribute('data-p'); S.vendor = p || v.getAttribute('data-v'); S.sub = p ? v.getAttribute('data-v') : ''; } else S[key] = v.getAttribute('data-v'); closePop(); changed(); };
     document.body.appendChild(pop);
   }
   HP.filt = {

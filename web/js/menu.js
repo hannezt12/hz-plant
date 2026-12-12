@@ -67,38 +67,59 @@
       h += '</div></div><div class="pf"><button class="btn pri" id="liNew">+ Tambah baru</button><div class="g2"><button class="btn sec" data-c="1">Batal</button><button class="btn" data-ok="1">Simpan</button></div></div>';
       d.innerHTML = '<div>' + h + '</div>'; d.querySelector('.pb').scrollTop = keep ? 1e6 : sc;
     }
-    // panel isian: menempel tepat di atas keyboard, satu kolom per langkah
+    // panel isian: menempel tepat di atas keyboard, semua kolom sekaligus dalam 1 isian
     function compose(ed) {
       cmpClose();
-      var arr = D.lists[k], steps = F ? F.map(function (f) { return { k: f[0], t: f[1] }; }) : [{ k: '_', t: 'Nama baru' }];
-      if (k === 'herb') steps.push({ k: 'sat', t: 'Satuan', sat: true });
-      var vals = ed >= 0 ? (typeof arr[ed] === 'string' ? { _: arr[ed] } : Object.assign({}, arr[ed])) : {}, n = 0;
+      var arr = D.lists[k], flds = F ? F.map(function (f) { return { k: f[0], t: f[1] }; }) : [{ k: '_', t: 'Nama baru' }];
+      var vals = ed >= 0 ? (typeof arr[ed] === 'string' ? { _: arr[ed] } : JSON.parse(JSON.stringify(arr[ed]))) : {};
       if (k === 'herb' && !vals.sat) vals.sat = 'liter';
+      if (k === 'vendor' && !Array.isArray(vals.sub)) vals.sub = [];
       cmp = document.createElement('div'); cmp.id = 'cmp'; document.body.appendChild(cmp);
-      function keep() { var q = document.getElementById('cmI'); if (q) vals[steps[n].k] = q.value.trim(); }
-      function cd() {
-        var s = steps[n], last = n === steps.length - 1;
-        cmp.innerHTML = '<div class="cmb"><div class="cmh"><b>' + (ed >= 0 ? 'Ubah ' : 'Tambah ') + esc(LBL[k]) + '</b><span>' + esc(s.t) + ' (' + (n + 1) + ' dari ' + steps.length + ')</span></div>' +
-          (s.sat ? '<div class="seg"><button data-sv="liter" class="' + (vals.sat === 'liter' ? 'on' : '') + '">liter</button><button data-sv="kg" class="' + (vals.sat === 'kg' ? 'on' : '') + '">kg</button></div>' : '<input id="cmI" placeholder="' + esc(s.t) + '" autocomplete="off" value="' + esc(vals[s.k] || '') + '"' + (/no|nip|kode|aset/.test(s.k) ? ' autocapitalize="characters"' : '') + '>') +
-          '<div class="g2"><button class="btn sec" data-cb="1">' + (n ? 'Kembali' : 'Batal') + '</button><button class="btn pri" data-cn="1">' + (last ? (ed >= 0 ? 'Ubah' : 'Tambah') : 'Lanjut') + '</button></div></div>';
-        var q = document.getElementById('cmI'); if (q) { q.focus(); q.onkeydown = function (e) { if (e.key === 'Enter') next(); }; }
+      function keep() {
+        flds.forEach(function (f) { var q = cmp.querySelector('[data-fk="' + f.k + '"]'); if (q) vals[f.k] = q.value.trim(); });
+        if (k === 'vendor') vals.sub = [].slice.call(cmp.querySelectorAll('[data-sn]')).map(function (q) { var i = q.getAttribute('data-sn'); return { nama: q.value.trim(), nip: (cmp.querySelector('[data-sp="' + i + '"]') || {}).value.trim() }; });
+      }
+      function cd(focusLast) {
+        var h = '<div class="cmb"><div class="cmh"><b>' + (ed >= 0 ? 'Ubah ' : 'Tambah ') + esc(LBL[k]) + '</b></div><div class="cmf">';
+        flds.forEach(function (f, i) {
+          h += '<label>' + esc(f.t) + (i === 0 ? ' *' : '') + '<input data-fk="' + f.k + '" placeholder="' + esc(f.t) + '" autocomplete="off" value="' + esc(vals[f.k] || '') + '"' + (/^(no|nip|kode|aset)$/.test(f.k) ? ' autocapitalize="characters"' : '') + '></label>';
+        });
+        if (k === 'herb') h += '<label>Satuan<div class="seg"><button data-sv="liter" class="' + (vals.sat === 'liter' ? 'on' : '') + '">liter</button><button data-sv="kg" class="' + (vals.sat === 'kg' ? 'on' : '') + '">kg</button></div></label>';
+        if (k === 'vendor') {
+          h += '<div class="hh"><span>Sub vendor (opsional)</span><button class="ab" data-sa="1" aria-label="Tambah sub vendor">' + HP.ic('add') + '</button></div>';
+          vals.sub.forEach(function (x, i) { h += '<div class="g3s"><input data-sn="' + i + '" placeholder="Nama sub vendor" autocomplete="off" value="' + esc(x.nama || '') + '"><input data-sp="' + i + '" placeholder="NIP / ID" autocomplete="off" value="' + esc(x.nip || '') + '"><button class="x" data-sx="' + i + '" aria-label="Hapus">' + HP.ic('close') + '</button></div>'; });
+        }
+        h += '</div><div class="g2"><button class="btn sec" data-cb="1">Batal</button><button class="btn pri" data-cn="1">' + (ed >= 0 ? 'Ubah' : 'Tambah') + '</button></div></div>';
+        cmp.innerHTML = h;
+        var q = focusLast ? cmp.querySelectorAll('[data-sn]') : cmp.querySelectorAll('[data-fk]'); q = focusLast ? q[q.length - 1] : q[0];
+        if (q) q.focus();
+        [].forEach.call(cmp.querySelectorAll('input'), function (x) { x.onkeydown = function (e) { if (e.key !== 'Enter') return; var all = [].slice.call(cmp.querySelectorAll('input')), i = all.indexOf(x); if (i < all.length - 1) all[i + 1].focus(); else finish(); }; });
       }
       function finish() {
-        var it; if (F) { it = {}; F.forEach(function (f) { it[f[0]] = (vals[f[0]] || '').trim(); }); if (k === 'herb') it.sat = vals.sat || 'liter'; } else it = (vals._ || '').trim();
-        var key = D.keyOf(k, it).toLowerCase();
-        if (!key) { n = 0; cd(); HP.toast((F ? F[0][1] : 'Nama') + ' wajib diisi', 2000); return; }
-        if (arr.some(function (x, i) { return i !== ed && D.keyOf(k, x).toLowerCase() === key; })) { HP.toast('Sudah ada', 2000); return; }
+        keep();
+        var it; if (F) { it = {}; F.forEach(function (f) { it[f[0]] = (vals[f[0]] || '').trim(); }); if (k === 'herb') it.sat = vals.sat || 'liter'; if (k === 'vendor') it.sub = vals.sub.filter(function (x) { return x.nama; }); } else it = (vals._ || '').trim();
+        var key = D.nk(D.keyOf(k, it));
+        if (!key) { HP.toast((F ? F[0][1] : 'Nama') + ' wajib diisi', 2000); return; }
+        if (arr.some(function (x, i) { return i !== ed && D.nk(D.keyOf(k, x)) === key; })) { HP.toast(D.keyOf(k, it) + ' sudah ada di daftar ini', 2200); return; }
+        if (D.UNITS.indexOf(k) >= 0 && it.aset) {
+          var ow = D.asetOwner(it.aset, ed >= 0 ? arr[ed] : null);
+          if (ow) {
+            if (!confirm('No aset ' + it.aset + ' sekarang dipakai ' + LBL[ow.k] + ' ' + D.keyOf(ow.k, ow.it) + '. Pindahkan ke ' + LBL[k] + ' ' + it.no + '? (catatan lama tidak berubah)')) return;
+            ow.it.aset = '';
+          }
+        }
         if (ed >= 0) arr[ed] = it; else arr.push(it);
         cmpClose(); draw(true);
       }
-      function next() { keep(); if (n === 0 && !(vals[steps[0].k] || '').trim()) { HP.toast(steps[0].t + ' wajib diisi', 2000); return; } if (n === steps.length - 1) finish(); else { n++; cd(); } }
       cmp.onclick = function (e) {
         var b = e.target.closest && e.target.closest('button');
         if (e.target === cmp) { cmpClose(); return; }
         if (!b) return;
-        if (b.getAttribute('data-sv')) { vals.sat = b.getAttribute('data-sv'); cd(); return; }
-        if (b.getAttribute('data-cb')) { keep(); if (n) { n--; cd(); } else cmpClose(); return; }
-        if (b.getAttribute('data-cn')) next();
+        if (b.getAttribute('data-sv')) { keep(); vals.sat = b.getAttribute('data-sv'); cd(); return; }
+        if (b.getAttribute('data-sa')) { keep(); vals.sub.push({ nama: '', nip: '' }); cd(true); return; }
+        if (b.getAttribute('data-sx') != null) { keep(); vals.sub.splice(+b.getAttribute('data-sx'), 1); cd(); return; }
+        if (b.getAttribute('data-cb')) { cmpClose(); return; }
+        if (b.getAttribute('data-cn')) finish();
       };
       cd();
     }
