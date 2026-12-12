@@ -32,11 +32,36 @@
     for (i = 0; i < n; i += 2) { var yi = p[i], xi = p[i + 1], yj = p[j], xj = p[j + 1]; if ((yi > lat) !== (yj > lat) && lng < (xj - xi) * (lat - yi) / (yj - yi) + xi) c = !c; j = i; }
     return c;
   }
+  // titik terdalam di dalam blok (pusat visual): pencarian grid dengan penghalusan
+  function pole(p, bb) {
+    var kx = Math.cos((bb[0] + bb[2]) / 2 * Math.PI / 180), n = p.length;
+    function dist(lat, lng) {
+      var md = 1e18, i, j = n - 2;
+      for (i = 0; i < n; i += 2) {
+        var ay = p[j], ax = p[j + 1] * kx, by = p[i], bx = p[i + 1] * kx, px = lng * kx, dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((px - ax) * dx + (lat - ay) * dy) / L)) : 0, ex = px - (ax + t * dx), ey = lat - (ay + t * dy), d = ex * ex + ey * ey;
+        if (d < md) md = d; j = i;
+      }
+      return Math.sqrt(md);
+    }
+    var bl = -1, ba = (bb[0] + bb[2]) / 2, bo = (bb[1] + bb[3]) / 2, h = Math.max(bb[2] - bb[0], bb[3] - bb[1]) / 2, a, b, it, N = 8;
+    for (it = 0; it < 3; it++) {
+      var ca = ba, co = bo, step = h * 2 / N;
+      for (a = 0; a <= N; a++) for (b = 0; b <= N; b++) {
+        var la = ca - h + a * step, lo = co - h + b * step;
+        if (!inPoly(la, lo, p)) continue;
+        var d = dist(la, lo); if (d > bl) { bl = d; ba = la; bo = lo; }
+      }
+      h = step;
+    }
+    return [ba, bo];
+  }
   function prep(blocks) {
     items = blocks.map(function (b) {
       var s = simplify(b.pts, TOL), p = [], s0 = 90, w = 180, n = -90, e = -180, ca = 0, cb = 0;
       s.forEach(function (q) { p.push(q[0], q[1]); if (q[0] < s0) s0 = q[0]; if (q[0] > n) n = q[0]; if (q[1] < w) w = q[1]; if (q[1] > e) e = q[1]; ca += q[0]; cb += q[1]; });
-      return { b: b, p: p, bb: [s0, w, n, e], c: [ca / s.length, cb / s.length] };
+      var bb = [s0, w, n, e], c = [ca / s.length, cb / s.length];
+      if (!inPoly(c[0], c[1], p) || s.length > 4) c = pole(p, bb);
+      return { b: b, p: p, bb: bb, c: c };
     });
   }
   function schedule() { if (!cv || raf) return; raf = requestAnimationFrame(function () { raf = 0; draw(); }); }
@@ -100,9 +125,13 @@
     for (i = 0; i < vis.length; i++) {
       var v = vis[i], c = map.latLngToContainerPoint(v.c);
       if (c.x < 0 || c.y < 0 || c.x > w || c.y > h) continue;
-      var tw = ctx.measureText(v.b.name).width + 4, x0 = c.x - tw / 2, y0 = c.y - fs / 2 - 1, hit = false;
-      for (k = 0; k < rects.length; k++) { var r = rects[k]; if (x0 < r[0] + r[2] && x0 + tw > r[0] && y0 < r[1] + r[3] && y0 + fs + 2 > r[1]) { hit = true; break; } }
+      var tw = ctx.measureText(v.b.name).width + 4, gap = fs + 3, offs = [[0, 0], [0, gap], [0, -gap], [tw * 0.7, 0], [-tw * 0.7, 0], [0, 2 * gap], [0, -2 * gap]], ox = 0, oy = 0, x0, y0, hit = true, oi;
+      for (oi = 0; oi < offs.length && hit; oi++) {
+        ox = offs[oi][0]; oy = offs[oi][1]; x0 = c.x + ox - tw / 2; y0 = c.y + oy - fs / 2 - 1; hit = false;
+        for (k = 0; k < rects.length; k++) { var r = rects[k]; if (x0 < r[0] + r[2] && x0 + tw > r[0] && y0 < r[1] + r[3] && y0 + fs + 2 > r[1]) { hit = true; break; } }
+      }
       if (hit) continue;
+      c = { x: c.x + ox, y: c.y + oy };
       rects.push([x0, y0, tw, fs + 2]); ctx.strokeText(v.b.name, c.x, c.y); ctx.fillText(v.b.name, c.x, c.y);
     }
   }
@@ -115,7 +144,7 @@
       m.on('move', schedule); m.on('moveend', schedule); m.on('resize', schedule);
       m.on('zoomend', function () { cv.style.visibility = 'visible'; schedule(); });
       m.on('zoomstart', function () { cv.style.visibility = 'hidden'; });
-      m.on('click', function (e) { var b = find(e.latlng.lat, e.latlng.lng); if (b && onTap) onTap(b); });
+      m.on('click', function (e) { var b = find(e.latlng.lat, e.latlng.lng); if (onTap) onTap(b || null); });
     },
     set: function (blocks) { prep(blocks); schedule(); },
     flash: function (blk) { var it = null; for (var i = 0; i < items.length; i++) if (items[i].b === blk) { it = items[i]; break; } if (!it) return; hl = it; clearTimeout(hlT); hlT = setTimeout(function () { hl = null; schedule(); }, 8000); map.fitBounds([[it.bb[0], it.bb[1]], [it.bb[2], it.bb[3]]], { padding: [60, 60], maxZoom: 19 }); schedule(); },

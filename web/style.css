@@ -166,3 +166,11 @@ body.sat #bSearch{display:flex;align-items:center;justify-content:center}
 .warn{font-size:12px;color:#B91C1C;padding:2px 0}
 .btn[disabled]{opacity:.4;pointer-events:none}
 .pb select[disabled]{opacity:.5}
+
+/* v0.8.3 */
+.kbo .pb{padding-bottom:45vh}
+.hist .hi[data-we],.hist .hi[data-se],.hist .hi[data-sve]{padding:2px 4px;cursor:pointer}.hist .hi[data-we]:active,.hist .hi[data-se]:active,.hist .hi[data-sve]:active{background:#E5E7EB}
+#sheet .phr{margin-bottom:2px}#sheet .phr .ab{width:40px;height:40px}
+#tpBar{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 0}#tpBar[hidden]{display:none}
+
+.shO #fb,.shO #fi{display:none!important}
