@@ -113,7 +113,7 @@
       var n = +b.getAttribute('data-pn'), v = n < 0 ? '' : pkBox.querySelector('.pkl')._m[n][0], again = pkEl.getAttribute('data-k') === 'n';
       setVal(pkEl, v); pkClose(); if (again) render();
     };
-    setTimeout(function () { var q = document.getElementById('pkQ'); if (q) q.focus(); }, 60);
+    var q0 = document.getElementById('pkQ'); if (q0) q0.focus();
   }
   function onChange(e) {
     var t = e.target; if (t.value === '__new') {

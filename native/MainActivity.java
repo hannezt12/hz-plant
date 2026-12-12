@@ -38,10 +38,13 @@ public class MainActivity extends BridgeActivity {
             Window w = getWindow();
             w.setStatusBarColor(Color.BLACK);
             w.setNavigationBarColor(Color.BLACK);
+            if (android.os.Build.VERSION.SDK_INT >= 30) w.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
             View root = findViewById(android.R.id.content);
             ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
                 Insets b = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
-                v.setPadding(b.left, b.top, b.right, b.bottom);
+                // keyboard: batas bawah isi app naik setinggi keyboard, sehingga panel duduk tepat di atas keyboard
+                int kb = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom;
+                v.setPadding(b.left, b.top, b.right, Math.max(b.bottom, kb));
                 return WindowInsetsCompat.CONSUMED;
             });
         } catch (Throwable ignored) {

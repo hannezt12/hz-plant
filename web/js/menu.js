@@ -81,7 +81,7 @@
         cmp.innerHTML = '<div class="cmb"><div class="cmh"><b>' + (ed >= 0 ? 'Ubah ' : 'Tambah ') + esc(LBL[k]) + '</b><span>' + esc(s.t) + ' (' + (n + 1) + ' dari ' + steps.length + ')</span></div>' +
           (s.sat ? '<div class="seg"><button data-sv="liter" class="' + (vals.sat === 'liter' ? 'on' : '') + '">liter</button><button data-sv="kg" class="' + (vals.sat === 'kg' ? 'on' : '') + '">kg</button></div>' : '<input id="cmI" placeholder="' + esc(s.t) + '" autocomplete="off" value="' + esc(vals[s.k] || '') + '"' + (/no|nip|kode|aset/.test(s.k) ? ' autocapitalize="characters"' : '') + '>') +
           '<div class="g2"><button class="btn sec" data-cb="1">' + (n ? 'Kembali' : 'Batal') + '</button><button class="btn pri" data-cn="1">' + (last ? (ed >= 0 ? 'Ubah' : 'Tambah') : 'Lanjut') + '</button></div></div>';
-        var q = document.getElementById('cmI'); if (q) { setTimeout(function () { q.focus(); }, 60); q.onkeydown = function (e) { if (e.key === 'Enter') next(); }; }
+        var q = document.getElementById('cmI'); if (q) { q.focus(); q.onkeydown = function (e) { if (e.key === 'Enter') next(); }; }
       }
       function finish() {
         var it; if (F) { it = {}; F.forEach(function (f) { it[f[0]] = (vals[f[0]] || '').trim(); }); if (k === 'herb') it.sat = vals.sat || 'liter'; } else it = (vals._ || '').trim();
