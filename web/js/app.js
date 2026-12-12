@@ -1,4 +1,4 @@
-/* HZ Plant v0.8.7 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
+/* HZ Plant v0.8.8 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
 (function () {
   'use strict';
   function $(i) { return document.getElementById(i); }
@@ -148,6 +148,12 @@
   }
 
   // ---------- peta ----------
+  var limB = null;
+  function setLimit() { // batas geser dalam piksel layar: tetap 7% lebar layar di zoom berapa pun
+    if (!limB || mode !== 'peta') return;
+    var z = map.getZoom(), m = map.getSize().x * 0.07, sw = map.project(limB.getSouthWest(), z), ne = map.project(limB.getNorthEast(), z);
+    map.setMaxBounds(L.latLngBounds(map.unproject(L.point(sw.x - m, sw.y + m), z), map.unproject(L.point(ne.x + m, ne.y - m), z)));
+  }
   function drawAll(fit) {
     HP.blokmap.set(S.blocks);
     if (pdfLayer) { map.removeLayer(pdfLayer); pdfLayer = null; }
@@ -161,16 +167,15 @@
     if (mode === 'peta' && hasPdf) { bnd = HP.pdf.bounds(); pdfLayer = HP.pdf.layer().addTo(map); }
     // Satelit: hanya nomor blok (garis tidak digambar). Peta + PDF: PDF sudah memuat garis dan nomor. Peta tanpa PDF: garis + nomor.
     HP.blokmap.options({ colors: mode === 'peta', outline: mode === 'peta' && !hasPdf, labels: !(mode === 'peta' && hasPdf), light: mode === 'peta' });
-    // Peta: blok terluar memakai 80% layar (sisa kertas 20%); tidak bisa dikecilkan lagi; geser dibatasi cangkang blok + 20%
+    // Peta: blok terluar ≈88% layar; geser dibatasi kotak blok + jarak layar tetap (7% lebar layar) di zoom berapa pun
     var fitB = null;
     if (bnd) {
-      if (has) fitB = L.latLngBounds(bbox([].concat.apply([], S.blocks.map(function (b) { return b.pts; })))).pad(0.125); else fitB = bnd;
+      var pts0 = [].concat.apply([], S.blocks.map(function (b) { return b.pts; }));
+      fitB = has ? L.latLngBounds(bbox(pts0)).pad(0.07) : bnd; limB = has ? L.latLngBounds(bbox(pts0)) : bnd;
       var zs = map.options.zoomSnap; map.options.zoomSnap = 0; var mz = map.getBoundsZoom(fitB, false); map.options.zoomSnap = zs;
-      map.setMinZoom(mz);
-      if (has && HP.batas.on(map, S.blocks)) map.setMaxBounds(null);
-      else { map.setMaxBounds(bnd.pad(0.2)); map.options.maxBoundsViscosity = 1.0; }
+      map.setMinZoom(mz); map.options.maxBoundsViscosity = 1.0; setLimit();
       if (map.getZoom() < mz) map.setZoom(mz, { animate: false });
-    } else { HP.batas.off(); map.setMinZoom(2); map.setMaxBounds(null); }
+    } else { limB = null; map.setMinZoom(2); map.setMaxBounds(null); }
     if (fit && (has || bnd)) {
       if (bnd) map.setView(fitB.getCenter(), map.getMinZoom(), { animate: false });
       else if (has) map.fitBounds(bbox([].concat.apply([], S.blocks.map(function (b) { return b.pts; }))), { animate: false, padding: [30, 30] });
@@ -259,6 +264,7 @@
 
   function init() {
     map = L.map('map', { zoomControl: false, attributionControl: false, zoomSnap: 0.5, preferCanvas: true, maxZoom: 21, minZoom: 2 }).setView([-4.8, 105.2], 14);
+    map.on('zoomend resize', setLimit);
     HP.map = map; HP.blokmap.attach(map, function (b) { if (HP.pick) { if (b) HP.pick(b); } else if (b) openSheet(b); else if (!$('sheet').hidden) closeSheet(); });
     HP.afterPdf = function (partial) { var first = !pdfLayer; drawAll(first); if (!partial) accInfo(); };
     $('bMenu').onclick = function () { drawer(true); };
