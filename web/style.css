@@ -205,3 +205,7 @@ button.hi.lo{width:100%;border:0;background:#F3F4F6;text-align:left;font-family:
 .g3s{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px;gap:6px;align-items:center}
 .g3s .x{width:40px;height:40px;border:0;background:transparent;display:flex;align-items:center;justify-content:center}
 #fo .sb{padding-left:26px;font-size:13px}
+/* v0.9.1 kolase */
+.kol .seg.s4{grid-template-columns:repeat(4,minmax(0,1fr))}.kol .seg.s4 button:nth-child(2),.kol .seg.s4 button:nth-child(3){border-radius:0}
+.kol .kpv{border:1px solid #D1D5DB;border-radius:8px;overflow:hidden;background:#fff}.kol .kpv canvas{display:block;width:100%;height:auto}
+.kol .g3f{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}

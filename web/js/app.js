@@ -1,4 +1,4 @@
-/* HZ Plant v0.9.0 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
+/* HZ Plant v0.9.1 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
 (function () {
   'use strict';
   function $(i) { return document.getElementById(i); }
@@ -227,7 +227,7 @@
       var t = e.target.closest && e.target.closest('button, [data-we], [data-se], [data-sve]'); if (!t) return;
       if (t.id === 'shEd') HP.status.open(b.name);
       else if (t.id === 'shSv') HP.survei.open(b.name);
-      else if (t.id === 'shSd') toast('Kirim blok dan kolase belum tersedia');
+      else if (t.id === 'shSd') HP.kolase.open(b);
       else if (t.getAttribute('data-we')) HP.input.edit(t.getAttribute('data-we'), b.name);
       else if (t.getAttribute('data-se')) HP.status.edit(t.getAttribute('data-se'));
       else if (t.getAttribute('data-sve')) HP.survei.edit(t.getAttribute('data-sve'));
@@ -253,6 +253,7 @@
     if (HP.menu.listOpen()) { HP.menu.listBack(); return true; }
     if (HP.filt && HP.filt.isOpen()) { HP.filt.close(); return true; }
     if (HP.halaman.isOpen()) { HP.halaman.close(); return true; }
+    if (HP.kolase.isOpen()) { if (HP.kolase.picking()) document.getElementById('pkOk').click(); else HP.kolase.close(); return true; }
     if (HP.survei.isOpen()) { if (HP.survei.picking()) document.getElementById('pkOk').click(); else HP.survei.close(); return true; }
     if (HP.status.isOpen()) { if (HP.status.picking()) document.getElementById('pkOk').click(); else HP.status.close(); return true; }
     if (HP.input.isOpen()) { if (HP.input.picking()) document.getElementById('pkOk').click(); else HP.input.close(); return true; }
