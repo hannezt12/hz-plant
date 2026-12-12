@@ -1,4 +1,4 @@
-/* HZ Plant v0.8.4 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
+/* HZ Plant v0.8.5 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
 (function () {
   'use strict';
   function $(i) { return document.getElementById(i); }

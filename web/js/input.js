@@ -94,9 +94,6 @@
     taEl = t; taBox = document.createElement('div'); taBox.id = 'taBox';
     taBox.innerHTML = m.map(function (x, n) { return '<button data-n="' + n + '"><b>' + esc(x[0]) + '</b>' + (x[1] ? '<span>' + esc(x[1]) + '</span>' : '') + '</button>'; }).join('');
     document.body.appendChild(taBox);
-    var r = t.getBoundingClientRect(), vv = window.visualViewport, vh = vv ? vv.height : innerHeight, w = Math.max(r.width, 230), l = Math.min(r.left, innerWidth - w - 8);
-    taBox.style.left = Math.max(8, l) + 'px'; taBox.style.width = w + 'px';
-    if (vh - r.bottom < 40 * m.length + 12) taBox.style.bottom = (innerHeight - r.top + 2) + 'px'; else taBox.style.top = (r.bottom + 2) + 'px';
     taBox.onmousedown = function (e) { e.preventDefault(); };
     taBox.onclick = function (e) {
       var b = e.target.closest && e.target.closest('button'); if (!b) return;

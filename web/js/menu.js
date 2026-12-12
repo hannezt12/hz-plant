@@ -67,12 +67,12 @@
       var o = d.querySelector('.pb'), sc = o ? o.scrollTop : 0, arr = D.lists[k], h = '<div class="ph">' + HP.ttl('b', LBL[k], 'MNU.LST.' + KODE[k], 'Menu \u203A Daftar pilihan \u203A ' + LBL[k]).replace('<b ', '<h3 ').replace('</b>', '</h3>') + '</div><div class="pb"><div class="lst">';
       if (!arr.length) h += '<div class="muted" style="padding:10px">Belum ada isi. Tambah di bawah.</div>';
       arr.forEach(function (it, i) { h += '<div class="li"><button class="nm" data-r="' + i + '">' + esc(itemText(k, it)) + '</button><button class="x" data-x="' + i + '" aria-label="Hapus">' + HP.ic('close') + '</button></div>'; });
-      h += '</div></div><div class="pf">' + addRow() + '<div class="g2"><button class="btn sec" data-c="1">Batal</button><button class="btn" data-ok="1">Simpan</button></div></div>';
+      h += '</div><div class="adf">' + addRow() + '</div></div><div class="pf"><div class="g2"><button class="btn sec" data-c="1">Batal</button><button class="btn" data-ok="1">Simpan</button></div></div>';
       d.innerHTML = '<div>' + h + '</div>'; d.querySelector('.pb').scrollTop = keep ? 1e6 : sc;
     }
     function readForm() {
       if (!F) { var v = $('liN').value.trim(); return v ? v : null; }
-      var o = {}; d.querySelectorAll('.pf [data-f]').forEach(function (e) { o[e.getAttribute('data-f')] = e.value.trim(); });
+      var o = {}; d.querySelectorAll('.pb [data-f]').forEach(function (e) { o[e.getAttribute('data-f')] = e.value.trim(); });
       if (k === 'herb') o.sat = o.sat || 'liter';
       return o[D.KEY[k]] ? o : null;
     }
@@ -94,7 +94,7 @@
       var bt = t.closest && t.closest('button'), x = bt && bt.getAttribute('data-x'), r = bt && bt.getAttribute('data-r');
       if (x != null) { if (confirm('Hapus "' + D.keyOf(k, arr[+x]) + '"? Catatan lama tidak berubah.')) { arr.splice(+x, 1); edit = -1; vals = {}; draw(); } return; }
       if (r != null) {
-        if (F) { edit = +r; vals = Object.assign({}, arr[edit]); draw(); d.querySelector('.pb').scrollTop = d.querySelector('.pb').scrollTop; }
+        if (F) { edit = +r; vals = Object.assign({}, arr[edit]); draw(true); }
         else { var nn = prompt('Ubah nama', arr[+r]); if (nn && nn.trim()) { arr[+r] = nn.trim(); draw(); } }
       }
     };
