@@ -11,11 +11,13 @@
     if (!found) o += '<option selected>' + esc(F.sebab) + '</option>';
     return '<select data-f="sebab">' + o + '<option value="__new">+ Tambah baru...</option></select>';
   }
+  function area() { var n = editing ? editing.blok : (F.blok.length === 1 ? F.blok[0] : null); var b = n && HP.blocks().filter(function (x) { return x.name === n; })[0]; return b ? +b.ha || 0 : 0; }
   function view() {
     var u = F.hasil === 'ulang';
     var ttl = (editing ? HP.ttl('b', 'Ubah survei', 'SRV.UBH', 'Peta › Blok ' + editing.blok + ' › Ubah survei') : HP.ttl('b', 'Survei', 'SRV', 'Survei')).replace('<b ', '<h3 ').replace('</b>', '</h3>');
     var h = '<div class="seg"><button data-h="ok" class="' + (!u ? 'on' : '') + '">Berhasil</button><button data-h="ulang" class="' + (u ? 'on' : '') + '">Ulang</button></div>';
-    h += '<div class="g2"><label>Tanggal survei<input type="date" data-f="tgl" value="' + esc(F.tgl) + '"></label>' + (u ? '<label>Persentase ulang (%)<input type="number" inputmode="numeric" min="1" max="100" data-f="pct" value="' + esc(F.pct) + '"></label>' : '<span></span>') + '</div>';
+    h += '<div class="g2"><label>Tanggal survei<input type="date" data-f="tgl" value="' + esc(F.tgl) + '"></label>' + '<span></span></div>';
+    if (u) h += '<div class="g2"><label>Ulang (%), 1-99<input id="sPct" type="text" inputmode="numeric" maxlength="2" data-f="pct" value="' + esc(F.pct) + '"></label><label>Ulang (ha)<input id="sHa" type="number" inputmode="decimal" step="0.01" ' + (area() ? '' : 'disabled ') + 'value="' + (area() ? esc(String(Math.round(+F.pct / 100 * area() * 100) / 100)) : '') + '"></label></div>' + (F.blok.length > 1 ? '<div class="muted">Banyak blok: persentase berlaku sama untuk tiap blok.</div>' : '');
     if (u) h += '<label>Penyebab' + sebabSel() + '</label>';
     if (editing) h += '<div class="chip"><b>' + esc(editing.blok) + '</b><span class="muted" style="flex:1;padding-left:8px">' + esc(D.katName(editing.kat)) + '</span></div>';
     else {
@@ -37,6 +39,8 @@
   function toggle(n) { var i = F.blok.indexOf(n); if (i >= 0) F.blok.splice(i, 1); else F.blok.push(n); }
   function onInput(e) {
     var t = e.target; if (t.id === 'iBl') { sug(); return; }
+    if (t.id === 'sHa') { var a = area(), v = parseFloat(String(t.value).replace(',', '.')); if (a && v > 0) { var p = Math.max(1, Math.min(99, Math.round(v / a * 100))); F.pct = String(p); document.getElementById('sPct').value = F.pct; } return; }
+    if (t.id === 'sPct') { t.value = t.value.replace(/\D/g, '').slice(0, 2); F.pct = t.value; var a2 = area(), h2 = document.getElementById('sHa'); if (a2 && h2 && +t.value) h2.value = String(Math.round(+t.value / a2 * 100) / 100); return; }
     var f = t.getAttribute('data-f'); if (!f) return;
     if (t.value === '__new' && f === 'sebab') {
       var n = prompt('Penyebab baru'); n = n && n.trim();
@@ -68,7 +72,7 @@
   function save() {
     if (!F.tgl) { HP.toast('Isi tanggal'); return; }
     var u = F.hasil === 'ulang', pct = +F.pct;
-    if (u && !(pct >= 1 && pct <= 100)) { HP.toast('Persentase 1-100'); return; }
+    if (u && !(pct >= 1 && pct <= 99)) { HP.toast('Persentase 1-99'); return; }
     if (editing) {
       var e = D.surv.filter(function (x) { return x.id === editing.id; })[0]; if (!e) { close(); return; }
       var before = D.survText(e); e.tgl = F.tgl; e.hasil = F.hasil; e.pct = u ? pct : 0; e.sebab = u ? F.sebab : '';
@@ -88,8 +92,8 @@
   function close() { editing = null; if (HP.pick) HP.pick = null; var b = document.getElementById('pickBar'); if (b) b.remove(); HP.blokmap.mark([]); if (root) root.remove(); root = null; picking = false; }
   function mk() { root = document.createElement('div'); root.className = 'cfm bpf inp'; document.body.appendChild(root); root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onInput); render(); }
   HP.survei = {
-    open: function (blok) { if (root) close(); F = { hasil: 'ok', tgl: today(), pct: '100', sebab: '', blok: blok ? [blok] : [] }; mk(); },
-    edit: function (id) { var e = D.surv.filter(function (x) { return x.id === id; })[0]; if (!e) return; if (root) close(); F = { hasil: e.hasil === 'ulang' ? 'ulang' : 'ok', tgl: e.tgl, pct: String(e.pct || 100), sebab: e.sebab || '', blok: [e.blok] }; editing = { id: id, blok: e.blok, kat: e.kat }; mk(); },
+    open: function (blok) { if (root) close(); F = { hasil: 'ok', tgl: today(), pct: '50', sebab: '', blok: blok ? [blok] : [] }; mk(); },
+    edit: function (id) { var e = D.surv.filter(function (x) { return x.id === id; })[0]; if (!e) return; if (root) close(); F = { hasil: e.hasil === 'ulang' ? 'ulang' : 'ok', tgl: e.tgl, pct: String(Math.min(99, e.pct || 50)), sebab: e.sebab || '', blok: [e.blok] }; editing = { id: id, blok: e.blok, kat: e.kat }; mk(); },
     isOpen: function () { return !!root; }, close: close, picking: function () { return picking; }
   };
 })();

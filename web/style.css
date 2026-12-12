@@ -161,3 +161,8 @@ body.sat #bSearch{display:flex;align-items:center;justify-content:center}
 #fo button{border:0;background:transparent;text-align:left;padding:12px 14px;font-size:14px;font-family:inherit;color:#111827;border-radius:8px}
 #fo button.on{background:#E5E7EB;font-weight:700}
 #fo .muted{padding:10px 14px}
+
+.chip.red{background:rgba(220,38,38,.14);border-color:rgba(220,38,38,.5)}
+.warn{font-size:12px;color:#B91C1C;padding:2px 0}
+.btn[disabled]{opacity:.4;pointer-events:none}
+.pb select[disabled]{opacity:.5}
