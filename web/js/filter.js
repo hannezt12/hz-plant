@@ -71,7 +71,7 @@
   function opts(key) {
     if (key === 'pc') return [['PC', 'PC'], ['RC', 'RC']];
     if (key === 'umur') return UM.map(function (x) { return [x[0], x[1]]; });
-    if (key === 'vendor') return (D.lists.vendor || []).map(function (x) { return [x, x]; });
+    if (key === 'vendor') return D.keys('vendor').map(function (x) { return [x, x]; });
     return CR;
   }
   function closePop() { if (pop) pop.remove(); pop = null; }

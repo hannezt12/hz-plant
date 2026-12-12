@@ -50,34 +50,53 @@
   function count() { for (var k in LBL) { var e = $('cn_' + k); if (e) e.textContent = (D.lists[k] || []).length ? String(D.lists[k].length) : ''; } }
 
   // ---------- editor daftar ----------
-  function itemText(k, it) { return k === 'herb' ? it.n + ' (' + it.sat + ')' : it; }
+  function itemText(k, it) { if (k === 'sebab') return it; var h = D.hint(k, it); return D.keyOf(k, it) + (h ? '  \u00B7  ' + h : ''); }
   function listDirty() { return cur && JSON.stringify(D.lists[cur.k]) !== cur.snap; }
   function listClose() { if (cur) cur.d.remove(); cur = null; }
   function listBack() { if (!cur) return; if (listDirty()) { if (!confirm('Buang perubahan?')) return; D.lists[cur.k] = JSON.parse(cur.snap); } listClose(); count(); }
   function openList(k) {
     var d = document.createElement('div'); d.className = 'cfm bpf lp'; document.body.appendChild(d);
     cur = { d: d, k: k, snap: JSON.stringify(D.lists[k]) };
+    var F = D.FLD[k], edit = -1, vals = {};
+    function addRow() {
+      if (!F) return '<div class="addr"><input id="liN" placeholder="Nama baru"><button class="btn pri" id="liA">Tambah</button></div>';
+      var h = '<div class="g2">' + F.map(function (f, q) { return '<label>' + f[1] + '<input data-f="' + f[0] + '" value="' + esc(vals[f[0]] || '') + '" autocomplete="off"' + (f[0] === 'nip' || f[0] === 'kode' || f[0] === 'aset' || f[0] === 'no' ? ' autocapitalize="characters"' : '') + '></label>'; }).join('') + (k === 'herb' ? '<label>Satuan<select data-f="sat"><option' + ((vals.sat || 'liter') === 'liter' ? ' selected' : '') + '>liter</option><option' + (vals.sat === 'kg' ? ' selected' : '') + '>kg</option></select></label>' : '') + '</div>';
+      return h + '<div class="g2">' + (edit >= 0 ? '<button class="btn sec" id="liX">Batal ubah</button>' : '<span></span>') + '<button class="btn pri" id="liA">' + (edit >= 0 ? 'Ubah' : 'Tambah') + '</button></div>';
+    }
     function draw(keep) {
       var o = d.querySelector('.pb'), sc = o ? o.scrollTop : 0, arr = D.lists[k], h = '<div class="ph">' + HP.ttl('b', LBL[k], 'MNU.LST.' + KODE[k], 'Menu \u203A Daftar pilihan \u203A ' + LBL[k]).replace('<b ', '<h3 ').replace('</b>', '</h3>') + '</div><div class="pb"><div class="lst">';
       if (!arr.length) h += '<div class="muted" style="padding:10px">Belum ada isi. Tambah di bawah.</div>';
       arr.forEach(function (it, i) { h += '<div class="li"><button class="nm" data-r="' + i + '">' + esc(itemText(k, it)) + '</button><button class="x" data-x="' + i + '" aria-label="Hapus">' + HP.ic('close') + '</button></div>'; });
-      h += '</div></div><div class="pf"><div class="addr">' + (k === 'herb' ? '<input id="liN" placeholder="Nama herbisida"><select id="liS"><option>liter</option><option>kg</option></select>' : '<input id="liN" placeholder="Nama baru">') + '<button class="btn pri" id="liA">Tambah</button></div><div class="g2"><button class="btn sec" data-c="1">Batal</button><button class="btn" data-ok="1">Simpan</button></div></div>';
+      h += '</div></div><div class="pf">' + addRow() + '<div class="g2"><button class="btn sec" data-c="1">Batal</button><button class="btn" data-ok="1">Simpan</button></div></div>';
       d.innerHTML = '<div>' + h + '</div>'; d.querySelector('.pb').scrollTop = keep ? 1e6 : sc;
     }
+    function readForm() {
+      if (!F) { var v = $('liN').value.trim(); return v ? v : null; }
+      var o = {}; d.querySelectorAll('.pf [data-f]').forEach(function (e) { o[e.getAttribute('data-f')] = e.value.trim(); });
+      if (k === 'herb') o.sat = o.sat || 'liter';
+      return o[D.KEY[k]] ? o : null;
+    }
     draw();
+    d.addEventListener('input', function (e) { var f = e.target.getAttribute && e.target.getAttribute('data-f'); if (f) vals[f] = e.target.value; });
     d.onclick = function (e) {
       var t = e.target, arr = D.lists[k];
       if (t === d || (t.getAttribute && t.getAttribute('data-c'))) { listBack(); return; }
       if (t.getAttribute && t.getAttribute('data-ok')) { D.saveLists(); listClose(); count(); HP.toast('Tersimpan'); return; }
+      if (t.id === 'liX') { edit = -1; vals = {}; draw(); return; }
       if (t.id === 'liA') {
-        var v = $('liN').value.trim(); if (!v) return;
-        var ex = arr.some(function (it) { return (k === 'herb' ? it.n : it).toLowerCase() === v.toLowerCase(); });
+        var nv = readForm(); if (!nv) { HP.toast(F ? F[0][1] + ' wajib diisi' : 'Isi dulu', 2000); return; }
+        var key = D.keyOf(k, nv).toLowerCase();
+        var ex = arr.some(function (it, i) { return i !== edit && D.keyOf(k, it).toLowerCase() === key; });
         if (ex) { HP.toast('Sudah ada', 2000); return; }
-        arr.push(k === 'herb' ? { n: v, sat: $('liS').value } : v); draw(true); $('liN').focus(); return;
+        if (edit >= 0) arr[edit] = nv; else arr.push(nv);
+        edit = -1; vals = {}; draw(true); return;
       }
       var bt = t.closest && t.closest('button'), x = bt && bt.getAttribute('data-x'), r = bt && bt.getAttribute('data-r');
-      if (x != null) { if (confirm('Hapus "' + itemText(k, arr[+x]) + '"? Catatan lama tidak berubah.')) { arr.splice(+x, 1); draw(); } return; }
-      if (r != null) { var c2 = arr[+r], nv = prompt('Ubah nama', k === 'herb' ? c2.n : c2); if (nv && nv.trim()) { if (k === 'herb') c2.n = nv.trim(); else arr[+r] = nv.trim(); draw(); } }
+      if (x != null) { if (confirm('Hapus "' + D.keyOf(k, arr[+x]) + '"? Catatan lama tidak berubah.')) { arr.splice(+x, 1); edit = -1; vals = {}; draw(); } return; }
+      if (r != null) {
+        if (F) { edit = +r; vals = Object.assign({}, arr[edit]); draw(); d.querySelector('.pb').scrollTop = d.querySelector('.pb').scrollTop; }
+        else { var nn = prompt('Ubah nama', arr[+r]); if (nn && nn.trim()) { arr[+r] = nn.trim(); draw(); } }
+      }
     };
   }
   HP.menu = { build: build, count: count, listOpen: function () { return !!cur; }, listBack: listBack, tplDirty: tplDirty, tplRevert: tplRevert };

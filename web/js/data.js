@@ -7,18 +7,45 @@
   function defSet() { return { border: 4, stage: { pre: '#7B3FE4', spot: '#E0342B', p1: '#1668E3', p2: '#12924A', p3: '#F28C00' }, month: MON.slice() }; }
   var D = HP.D = { lists: defLists(), set: defSet(), works: [], stat: [], log: [], surv: [] };
   D.defSet = defSet;
+  // bentuk daftar: orang {nama,nip}; unit/implemen {no,nama,ket,aset}; herbisida {n,item,kode,sat}
+  var KEY = { pengawas: 'nama', vendor: 'nama', driver: 'nama', unitApl: 'no', unitTgk: 'no', implKim: 'no', implNon: 'no', herb: 'n' };
+  var FLD = {
+    pengawas: [['nama', 'Nama'], ['nip', 'NIP']], vendor: [['nama', 'Nama mandor / vendor'], ['nip', 'NIP / ID']], driver: [['nama', 'Nama'], ['nip', 'NIP']],
+    unitApl: [['no', 'No unit'], ['nama', 'Nama unit'], ['ket', 'Keterangan'], ['aset', 'No aset']], unitTgk: [['no', 'No unit'], ['nama', 'Nama unit'], ['ket', 'Keterangan'], ['aset', 'No aset']],
+    implKim: [['no', 'No unit'], ['nama', 'Nama unit'], ['ket', 'Keterangan'], ['aset', 'No aset']], implNon: [['no', 'No unit'], ['nama', 'Nama unit'], ['ket', 'Keterangan'], ['aset', 'No aset']],
+    herb: [['n', 'Herbisida'], ['item', 'Nama item'], ['kode', 'Kode item']]
+  };
+  D.KEY = KEY; D.FLD = FLD; D.cek = { tgl: 0, rejected: [], pdfOnly: [] };
+  D.keyOf = function (k, it) { return typeof it === 'string' ? it : String((it && it[KEY[k]]) || ''); };
+  D.hint = function (k, it) {
+    if (typeof it === 'string') return '';
+    if (k === 'herb') return [it.item, it.kode, it.sat].filter(Boolean).join(' \u00B7 ');
+    if (KEY[k] === 'nama') return it.nip ? 'NIP ' + it.nip : '';
+    return [it.nama, it.ket, it.aset ? 'Aset ' + it.aset : ''].filter(Boolean).join(' \u00B7 ');
+  };
+  D.keys = function (k) { return (D.lists[k] || []).map(function (x) { return D.keyOf(k, x); }); };
+  D.norm = function () {
+    Object.keys(KEY).forEach(function (k) {
+      D.lists[k] = (D.lists[k] || []).map(function (x) {
+        if (typeof x !== 'string') { if (k === 'herb') { x.item = x.item || ''; x.kode = x.kode || ''; } return x; }
+        if (k === 'herb') return { n: x, item: '', kode: '', sat: 'liter' };
+        return KEY[k] === 'nama' ? { nama: x, nip: '' } : { no: x, nama: '', ket: '', aset: '' };
+      });
+    });
+  };
 
   D.load = function () {
-    return Promise.all([HP.kv.get('lists'), HP.kv.get('set'), HP.kv.get('works'), HP.kv.get('stat'), HP.kv.get('log'), HP.kv.get('surv')]).then(function (r) {
+    return Promise.all([HP.kv.get('lists'), HP.kv.get('set'), HP.kv.get('works'), HP.kv.get('stat'), HP.kv.get('log'), HP.kv.get('surv'), HP.kv.get('cek')]).then(function (r) {
       var l = r[0] || {}, k, def = defLists();
       for (k in def) D.lists[k] = Array.isArray(l[k]) ? l[k] : def[k];
       var s = r[1] || {}, ds = defSet();
       D.set = { border: s.border || ds.border, stage: Object.assign({}, ds.stage, s.stage || {}), month: (s.month && s.month.length === 12) ? s.month : ds.month };
       D.works = Array.isArray(r[2]) ? r[2] : [];
-      D.stat = Array.isArray(r[3]) ? r[3] : []; D.log = Array.isArray(r[4]) ? r[4] : []; D.surv = Array.isArray(r[5]) ? r[5] : []; D.prune();
+      D.stat = Array.isArray(r[3]) ? r[3] : []; D.log = Array.isArray(r[4]) ? r[4] : []; D.surv = Array.isArray(r[5]) ? r[5] : []; D.cek = r[6] && r[6].rejected ? r[6] : { tgl: 0, rejected: [], pdfOnly: [] }; D.norm(); D.prune();
     });
   };
   D.saveLists = function () { return HP.kv.put('lists', D.lists); };
+  D.saveCek = function () { return HP.kv.put('cek', D.cek); };
   D.saveSet = function () { return HP.kv.put('set', D.set); };
   D.saveWorks = function () { return HP.kv.put('works', D.works); };
   D.addWork = function (w) { w.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); w.at = Date.now(); D.works.push(w); return D.saveWorks(); };

@@ -174,3 +174,11 @@ body.sat #bSearch{display:flex;align-items:center;justify-content:center}
 #tpBar{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 0}#tpBar[hidden]{display:none}
 
 .shO #fb,.shO #fi{display:none!important}
+
+.tai{width:100%}
+#taBox{position:fixed;z-index:700;background:#fff;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.45);padding:4px;display:flex;flex-direction:column;max-height:260px;overflow-y:auto}
+#taBox button{border:0;background:transparent;text-align:left;padding:8px 12px;font-family:inherit;color:#111827;border-radius:8px;display:flex;flex-direction:column;min-height:40px}
+#taBox button:active{background:#E5E7EB}#taBox b{font-size:14px}#taBox span{font-size:11px;color:#4B5563}
+
+.ck{padding:6px 2px;font-size:14px;display:flex;flex-direction:column;gap:2px}.ck small{color:#4B5563;font-size:12px}.ck .rd{color:#B91C1C;font-weight:600}
+button.hi.lo{width:100%;border:0;background:#F3F4F6;text-align:left;font-family:inherit;display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:8px;margin:2px 0;color:#111827}

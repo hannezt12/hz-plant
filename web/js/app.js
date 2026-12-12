@@ -1,4 +1,4 @@
-/* HZ Plant v0.8.3 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
+/* HZ Plant v0.8.4 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
 (function () {
   'use strict';
   function $(i) { return document.getElementById(i); }
@@ -81,9 +81,9 @@
     var nm = null; r.NK.forEach(function (k) { if (!nm && r.keys.indexOf(k) >= 0) nm = k; });
     if (!nm) r.keys.forEach(function (k) { if (!nm && /name|nama|blok|block|label/i.test(k)) nm = k; });
     var go = function (key) {
-      var blocks = []; r.out.forEach(function (x) { var n = x.pr[key]; if (n == null || String(n).trim() === '') return; blocks.push({ name: String(n).trim(), pts: x.pts }); });
+      var blocks = [], rj = []; r.out.forEach(function (x) { var n = x.pr[key]; if (n == null || String(n).trim() === '') { rj.push({ name: '(tanpa nama)', why: 'properti ' + key + ' kosong' }); return; } blocks.push({ name: String(n).trim(), pts: x.pts }); });
       if (!blocks.length) throw new Error('Tidak ada nama blok pada properti "' + key + '"');
-      return importObj({ hzblok: 1, app: 'GeoJSON', blocks: blocks }, op);
+      return importObj({ hzblok: 1, app: 'GeoJSON', blocks: blocks, rej: rj }, op);
     };
     if (nm) return go(nm);
     var ks = r.keys.slice(0, 6); if (!ks.length) throw new Error('GeoJSON tanpa properti nama blok');
@@ -104,10 +104,10 @@
   function importObj(d, op) {
     op = op || {};
     return Promise.resolve().then(function () {
-      var have = {}, add = [], upd = [], seen = {}, i;
+      var have = {}, add = [], upd = [], seen = {}, i, rej = (d.rej || []).slice();
       S.blocks.forEach(function (x) { have[nk(x.name)] = x; });
       d.blocks.forEach(function (x) {
-        if (!x || !x.name || !x.pts || x.pts.length < 3) return;
+        if (!x || !x.name || !x.pts || x.pts.length < 3) { rej.push({ name: x && x.name ? String(x.name) : '(tanpa nama)', why: !x || !x.name ? 'tanpa nama' : 'titik kurang dari 3' }); return; }
         var k = nk(x.name), o = have[k]; seen[k] = 1;
         if (o) { upd.push([o, x]); return; }
         add.push(x);
@@ -130,6 +130,7 @@
         if (d.master && d.master.pts && d.master.pts.length >= 3) S.master = { name: d.master.name || 'Master', pts: d.master.pts };
         S.blocks.sort(nat); var znames = add.map(function (x) { return String(x.name).trim(); }).concat(upd.map(function (u) { return u[0].name; }));
         HP.D.logAdd('Import blok', add.length + ' baru, ' + upd.length + ' diperbarui' + (v === 'del' ? ', ' + lost.length + ' blok lama dihapus (' + recs + ' catatan tetap tersimpan)' : '') + ' \u00B7 sumber ' + (d.app || 'berkas'), add.map(function (x) { return x.name; }).concat(v === 'del' ? lost.map(function (x) { return x.name; }) : []).slice(0, 80));
+        HP.D.cek.rejected = rej; HP.D.cek.tgl = Date.now(); HP.D.saveCek();
         return saveBlocks().then(function () { drawAll(!op.zoom); HP.warna.build(); refreshLost(); if (op.zoom && znames.length) { var zb = S.blocks.filter(function (x) { return x.name === znames[0]; })[0]; if (zb) HP.blokmap.flash(zb); } toast(add.length + ' blok baru' + (upd.length ? ', ' + upd.length + ' diperbarui' : '') + (v === 'del' ? ', ' + lost.length + ' dihapus' : '')); return true; });
       });
     });
@@ -233,7 +234,7 @@
     var sh = $('sheet'); if (!sh.hidden && HP.sheetBlock) openSheet(HP.sheetBlock);
   };
   function refreshLost() {
-    var n = HP.D.orphans(S.blocks.map(function (b) { return b.name; })).length;
+    var n = HP.halaman ? HP.halaman.count() : 0;
     if (HP.filt) HP.filt.refreshUi(); $('bLost').hidden = !n; $('bLostN').textContent = n > 99 ? '99+' : n;
   }
   HP.refreshLost = refreshLost;
@@ -267,7 +268,8 @@
     $('mSts').onclick = function () { drawer(false); if (!S.blocks.length) { toast('Impor blok dulu'); return; } HP.status.open(); };
     $('mSrv').onclick = function () { drawer(false); if (!S.blocks.length) { toast('Impor blok dulu'); return; } HP.survei.open(); };
     $('mLog').onclick = function () { drawer(false); HP.halaman.log(); };
-    $('bLost').onclick = function () { HP.halaman.lost(); };
+    $('bLost').onclick = function () { HP.halaman.cek(); };
+    $('mCek').onclick = function () { drawer(false); HP.halaman.cek(); };
     $('bInput').onclick = function () { if (!S.blocks.length) { toast('Impor blok dulu'); return; } HP.input.open('krj'); };
     function acc(btn, box, arr) { $(btn).onclick = function () { var o = $(box).hidden; $(box).hidden = !o; $(arr).innerHTML = HP.ic(o ? 'expand' : 'chev'); }; }
     acc('mLst', 'lstBox', 'mLstA'); acc('mTpl', 'tplBox', 'mTplA');

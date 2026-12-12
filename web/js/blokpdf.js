@@ -154,6 +154,7 @@
       return HP.dlg('Luas dari PDF', 'PDF.LUS', 'Menu \u203A Peta PDF \u203A Ambil luas dari PDF', h, [{ t: 'Pakai luas PDF', v: 'ok', c: 'pri' }, { t: 'Batal', v: 'no' }]).then(function (v) {
         if (v !== 'ok') return false;
         hit.forEach(function (x) { x[0].ha = x[1]; x[0].hs = 'pdf'; });
+        var bk = {}; bl.forEach(function (b) { bk[nkey(b.name)] = 1; }); HP.D.cek.pdfOnly = Object.keys(areas).filter(function (n) { return !bk[nkey(n)]; }); HP.D.saveCek();
         return HP.blok.save().then(function () { HP.D.logAdd('Luas dari PDF', hit.length + ' blok diperbarui, ' + miss.length + ' tidak ditemukan', []); HP.toast(hit.length + ' blok memakai luas PDF'); if (HP.afterWork) HP.afterWork(); return true; });
       });
     }).catch(function (e) { HP.busy(false); HP.toast('Gagal membaca luas: ' + (e && e.message || e), 6000); return false; });

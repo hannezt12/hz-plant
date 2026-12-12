@@ -51,5 +51,54 @@
     });
     pb.innerHTML = h;
   }
-  HP.halaman = { log: openLog, lost: openLost, close: close, isOpen: function () { return !!root; } };
+
+  // ---------- cek blok: nama ganda, riwayat tanpa blok, ada di PDF tak ada di data, ditolak saat impor, tanpa luas PDF ----------
+  function dist(a, b) { var la = (a[0] + b[0]) / 2 * Math.PI / 180; return Math.hypot((a[0] - b[0]) * 111000, (a[1] - b[1]) * 111000 * Math.cos(la)); }
+  function cen(b) { var x = 0, y = 0; b.pts.forEach(function (q) { x += q[0]; y += q[1]; }); return [x / b.pts.length, y / b.pts.length]; }
+  function bbox(b) { var s = 90, w = 180, n = -90, e = -180; b.pts.forEach(function (q) { if (q[0] < s) s = q[0]; if (q[0] > n) n = q[0]; if (q[1] < w) w = q[1]; if (q[1] > e) e = q[1]; }); return [s, w, n, e]; }
+  function dups() {
+    var g = {}, out = [];
+    HP.blocks().forEach(function (b) { (g[nk(b.name)] = g[nk(b.name)] || []).push(b); });
+    Object.keys(g).forEach(function (k) {
+      var a = g[k]; if (a.length < 2) return;
+      var c0 = cen(a[0]), far = 0, touch = false, b0 = bbox(a[0]);
+      a.forEach(function (b, i) { if (!i) return; far = Math.max(far, dist(c0, cen(b))); var bb = bbox(b); if (!(bb[2] < b0[0] || b0[2] < bb[0] || bb[3] < b0[1] || b0[3] < bb[1])) touch = true; });
+      out.push({ name: a[0].name, parts: a, far: Math.round(far), touch: touch, wrong: far > 500 });
+    });
+    out.sort(function (x, y) { return x.name < y.name ? -1 : 1; });
+    return out;
+  }
+  function stats() {
+    var names = {}; D.orphans(HP.blocks().map(function (b) { return b.name; })).forEach(function (x) { names[x.b.name] = 1; });
+    var d = dups(), c = D.cek || {};
+    return { dups: d, orphans: Object.keys(names).length, rej: (c.rejected || []).length, pdfOnly: (c.pdfOnly || []).length, noArea: HP.blocks().filter(function (b) { return b.hs !== 'pdf'; }).length, total: d.length + Object.keys(names).length + (c.rejected || []).length + (c.pdfOnly || []).length };
+  }
+  function openCek() {
+    var pb = shell('Cek blok', 'CEK', 'Menu \u203A Cek blok'), st = stats(), c = D.cek || {}, h = '<div class="muted">Hanya untuk dilihat. Perbaikan nama dan bentuk blok dilakukan di HZ Trip, lalu impor ulang.</div>';
+    h += '<div class="gh">Nama ganda (' + st.dups.length + ')</div>';
+    if (!st.dups.length) h += '<div class="muted">Tidak ada.</div>';
+    st.dups.forEach(function (x) {
+      h += '<div class="ck"><b>' + esc(x.name) + '</b> <small>' + x.parts.length + ' bagian \u00B7 ' + (x.wrong ? '<span class="rd">berjauhan ' + x.far + ' m, kemungkinan salah nama</span>' : x.touch ? 'bersinggungan / bertumpuk' : 'berdekatan ' + x.far + ' m') + '</small>';
+      x.parts.forEach(function (b, i) { h += '<button class="hi lo" data-z="' + esc(b.name) + '|' + i + '"><span>Bagian ' + (i + 1) + ' \u00B7 ' + HP.fmtHa(b) + ' ha \u00B7 ' + b.pts.length + ' titik</span><span>' + HP.ic('chev') + '</span></button>'; });
+      h += '</div>';
+    });
+    var orp = D.orphans(HP.blocks().map(function (b) { return b.name; })), last = '';
+    h += '<div class="gh">Riwayat tanpa blok (' + st.orphans + ' blok, ' + orp.length + ' catatan)</div>';
+    if (!orp.length) h += '<div class="muted">Tidak ada.</div>';
+    orp.forEach(function (x) {
+      if (x.b.name !== last) { last = x.b.name; h += '<div class="ck"><b>' + esc(last) + '</b></div>'; }
+      h += '<div class="hi lo"><span>' + D.dmy(x.w.tgl) + ' \u00B7 ' + esc(D.katName(x.w.kat)) + ' \u00B7 ' + D.caraName(x.w.cara) + ' \u00B7 ' + (x.w.jenis === 'rcn' ? 'Rencana' : 'Dikerjakan') + ' \u00B7 ' + D.fmt(x.b.ha) + ' ha</span></div>';
+    });
+    h += '<div class="gh">Ada di PDF, tidak ada di data (' + st.pdfOnly + ')</div>' + (st.pdfOnly ? '<div class="ck">' + esc(c.pdfOnly.join(', ')) + '</div>' : '<div class="muted">Tidak ada, atau belum dicek. Jalankan Menu \u203A Peta PDF \u203A Ambil luas dari PDF.</div>');
+    h += '<div class="gh">Ditolak saat impor terakhir (' + st.rej + ')</div>' + (st.rej ? c.rejected.map(function (r) { return '<div class="hi lo"><span>' + esc(r.name) + ' \u00B7 ' + esc(r.why) + '</span></div>'; }).join('') : '<div class="muted">Tidak ada.</div>');
+    var na = HP.blocks().filter(function (b) { return b.hs !== 'pdf'; });
+    h += '<div class="gh">Tanpa luas dari PDF (' + na.length + ')</div>' + (na.length ? '<div class="ck">' + esc(na.slice(0, 60).map(function (b) { return b.name; }).join(', ')) + (na.length > 60 ? ', \u2026' : '') + '</div>' : '<div class="muted">Semua blok memakai luas PDF.</div>');
+    pb.innerHTML = h;
+    pb.onclick = function (e) {
+      var t = e.target.closest && e.target.closest('[data-z]'); if (!t) return;
+      var a = t.getAttribute('data-z').split('|'), arr = HP.blocks().filter(function (b) { return b.name === a[0]; }), b = arr[+a[1]]; if (!b) return;
+      close(); HP.blokmap.flash(b);
+    };
+  }
+  HP.halaman = { log: openLog, lost: openLost, cek: openCek, count: function () { return stats().total; }, close: close, isOpen: function () { return !!root; } };
 })();
