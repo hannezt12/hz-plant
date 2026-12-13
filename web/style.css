@@ -251,10 +251,17 @@ body.sat #fi.h{display:flex!important}body.sat #fi.h #fiB{display:none}
 .fsc .ftg{flex-shrink:0;margin-top:4px}
 .ftg button{height:auto;padding:8px 6px;display:flex;flex-direction:column;align-items:center;border-radius:12px}
 .ftg button b{font-size:14px}.ftg button span{font-size:18px;font-weight:700}.ftg button small{font-size:11px;color:#6B7280}.ftg button.on small{color:#D1D5DB}
-#fp>.muted{padding:6px 14px 0}#fp>.btn{margin:6px 14px 12px;width:auto}
+#fp>.muted{padding:6px 14px 0}#fp>.btn,#fp>.fbt{margin:6px 14px 12px;width:auto}#fp>.fbt .btn{margin:0}
 
 .kal .ph{display:flex;align-items:center;justify-content:space-between}.kal .kdn{font-size:15px;font-weight:700;color:#374151;padding-right:14px}
 .kal .kc{height:56px;padding:0 2px 4px;position:relative;justify-content:flex-end;gap:3px}
 .kal .kc u{position:absolute;top:0;left:3px;right:3px;height:4px;border-radius:0 0 3px 3px;text-decoration:none}
 .kal .kc b{margin-top:6px}.kal .kr{height:8px;gap:2px}.kal .kr i{width:7px;height:7px;border-radius:2px}
 .kal .kn{margin:0 0 4px;font-weight:600;color:#111827}
+
+.cet .cks{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}.cet .ck{display:flex;align-items:center;gap:8px;font-size:15px;min-height:40px}.cet .ck input{width:22px;height:22px;flex:none}.cet .ck .kd{display:inline-block;width:10px;height:10px;border-radius:5px;margin-right:6px}
+.cet .kmp{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cet .kmp label{font-size:13px}
+.cet .g3f{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.cet label.ck{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;text-align:left}
+.cet label.ck input{margin:0}
+.mode.dt{white-space:nowrap;font-size:13px;padding:0 10px}

@@ -86,7 +86,7 @@
     h += NM.map(function (x, i) { var on = S.st.indexOf(i) >= 0; return '<button data-st="' + i + '" class="fr' + (on ? ' on' : '') + '" style="--c:' + D.set.stage[HP.warna.STG[i]] + '"><b>' + x + '</b><span>' + fmt(sel.rcn[i]) + '</span><span>' + fmt(sel.krj[i]) + '</span></button>'; }).join('');
     h += '<div class="ftg"><button data-tg="srv" class="' + (S.srv ? 'on' : '') + '"><b>Perlu survei</b><span>' + fmt(hS) + ' ha</span><small>' + nS + ' blok</small></button><button data-tg="ulang" class="' + (S.ulang ? 'on' : '') + '"><b>Ulang</b><span>' + fmt(hU) + ' ha</span><small>' + nU + ' blok</small></button></div></div>';
     h += '<div class="muted">' + (active() ? n + ' blok · ' + fmt(ha) + ' ha cocok' : 'Semua blok berpekerjaan: ' + n + ' blok · ' + fmt(ha) + ' ha') + '</div>';
-    h += '<button class="btn sec" data-reset="1">Hapus semua filter</button>';
+    h += '<div class="g2 fbt"><button class="btn sec" data-reset="1">Hapus semua filter</button><button class="btn" data-cetak="1">Cetak PDF</button></div>';
     var q = panel.querySelector('.fsc'), sc = q ? q.scrollTop : 0, ae = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute('data-m');
     if (ae) return;
     panel.innerHTML = h; q = panel.querySelector('.fsc'); if (q) q.scrollTop = sc;
@@ -95,6 +95,7 @@
     var t = e.target;
     if (t.getAttribute && t.getAttribute('data-m')) { var mv = t.value; if (t.getAttribute('data-m') === '1') { S.bulan = mv; if (S.bulan2 && S.bulan2 < mv) S.bulan2 = mv; } else { S.bulan2 = mv; if (!S.bulan) S.bulan = curM(); if (S.bulan > mv) S.bulan = mv; } if (e.type === 'change') { memo = {}; if (HP.blokmap) HP.blokmap.refresh(); ui(); } else { memo = {}; if (HP.blokmap) HP.blokmap.refresh(); } return; }
     var b = t.closest ? t.closest('button') : null; if (!b) return;
+    if (b.getAttribute('data-cetak')) { closePanel(); HP.cetak.open(); return; }
     if (b.getAttribute('data-per')) { perOpen = !perOpen; fill(); return; }
     if (b.getAttribute('data-st') != null) { var i = +b.getAttribute('data-st'), k = S.st.indexOf(i); if (k >= 0) S.st.splice(k, 1); else S.st.push(i); changed(); }
     else if (b.getAttribute('data-tg')) { var g = b.getAttribute('data-tg'); S[g] = !S[g]; changed(); }

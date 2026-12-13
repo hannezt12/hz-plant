@@ -98,11 +98,11 @@
     if (window.jspdf) return Promise.resolve(window.jspdf.jsPDF);
     return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = 'vendor/jspdf.umd.min.js'; s.onload = function () { res(window.jspdf.jsPDF); }; s.onerror = function () { rej(new Error('pustaka PDF tidak termuat')); }; document.head.appendChild(s); });
   }
-  function deliver(files) {   // files: [{name, blob, mime}]
+  function deliver(files, ttl) {   // files: [{name, blob, mime}]
     var C = window.Capacitor, P = C && C.Plugins, FS = P && P.Filesystem, SH = P && P.Share;
     if (FS && SH) {
       return Promise.all(files.map(function (f) { return b64(f.blob).then(function (d) { return FS.writeFile({ path: 'kolase/' + f.name, data: d, directory: 'CACHE', recursive: true }); }); }))
-        .then(function (r) { return SH.share({ title: 'Kolase ' + D.katName(K.kat), files: r.map(function (x) { return x.uri; }), dialogTitle: 'Kirim kolase' }); });
+        .then(function (r) { return SH.share({ title: ttl || ('Kolase ' + D.katName(K.kat)), files: r.map(function (x) { return x.uri; }), dialogTitle: 'Kirim kolase' }); });
     }
     files.forEach(function (f) { var a = document.createElement('a'); a.href = URL.createObjectURL(f.blob); a.download = f.name; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 500); });
     return Promise.resolve();
@@ -189,6 +189,7 @@
   }
   function close() { clearTimeout(tm); K = null; if (HP.pick) HP.pick = null; var b = document.getElementById('pickBar'); if (b) b.remove(); HP.blokmap.mark([]); if (root) root.remove(); root = null; picking = false; }
   HP.kolase = {
+    util: { geo: geo, jspdf: jspdf, deliver: deliver, blobOf: blobOf },
     open: function (b) {
       if (root) close();
       K = { blok: b ? [{ name: b.name, ha: +b.ha || 0 }] : [], vendor: '', sub: '', pengawas: '', kat: b ? katOpen(b.name) : 'p1', tgl: today(), per: 4, den: 9 };
