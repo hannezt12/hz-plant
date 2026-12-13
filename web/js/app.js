@@ -1,4 +1,4 @@
-/* HZ Plant v0.9.7 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
+/* HZ Plant v0.9.8 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
 (function () {
   'use strict';
   function $(i) { return document.getElementById(i); }
@@ -297,6 +297,7 @@
     $('mLog').onclick = function () { drawer(false); HP.halaman.log(); };
     $('bLost').onclick = function () { HP.halaman.cek(); };
     $('mCek').onclick = function () { drawer(false); HP.halaman.cek(); };
+    $('mKop').onclick = function () { drawer(false); HP.cetak.kop(); };
     $('mCtk').onclick = function () { drawer(false); if (!S.blocks.length) { toast('Impor blok dulu'); return; } HP.cetak.open(); };
     $('mKal').onclick = function () { drawer(false); HP.kalender.open(); };
     (function () { var HRN = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];

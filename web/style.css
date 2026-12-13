@@ -265,3 +265,12 @@ body.sat #fi.h{display:flex!important}body.sat #fi.h #fiB{display:none}
 .cet label.ck{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px;text-align:left}
 .cet label.ck input{margin:0}
 .mode.dt{white-space:nowrap;font-size:13px;padding:0 10px}
+
+.kal .kgh{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;border:1px solid #D1D5DB;border-radius:12px;background:#fff;padding:10px 12px;margin-top:8px;font-family:inherit;color:#111827}
+.kal .kgh .kgt{display:flex;flex-direction:column;gap:2px;min-width:0}.kal .kgh b{font-size:16px}.kal .kgh small{font-size:12px;color:#6B7280}
+.kal .kgh .kgc{transform:rotate(90deg);flex:none;transition:transform .15s}.kal .kgh.on .kgc{transform:rotate(-90deg)}.kal .kgh.on{background:#F3F4F6}
+.kal .kvp{margin:8px 0 4px;width:100%}
+.kvw{position:fixed;inset:0;z-index:1000;background:#fff;display:flex;flex-direction:column}
+.kvw canvas{position:absolute;inset:0;touch-action:none}
+.kvh{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;background:rgba(255,255,255,.95);border-bottom:1px solid #E5E7EB}
+.kvh div{display:flex;flex-direction:column;min-width:0}.kvh b{font-size:17px}.kvh small{font-size:12px;color:#6B7280}.kvh .btn{width:auto;padding:0 18px;height:40px}
