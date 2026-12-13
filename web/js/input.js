@@ -35,7 +35,7 @@
     h += '<div class="seg"><button data-j="rcn" class="' + (rc ? 'on' : '') + '">Rencana</button><button data-j="krj" class="' + (!rc ? 'on' : '') + '">Dikerjakan</button></div>';
     // blok
     h += '<div class="bl">' + (editing ? '' : '<label>Blok<input id="iBl" placeholder="Ketik nomor blok" autocomplete="off" autocapitalize="characters"></label><div id="iSg"></div><button class="btn sec" data-pick="1">Pilih di peta</button>');
-    F.blok.forEach(function (b, i) { h += '<div class="chip' + (bad.indexOf(b.name) >= 0 || gp[b.name] ? ' red' : '') + '"><b>' + esc(b.name) + '</b><span>ha</span><input type="number" inputmode="decimal" step="0.01" data-b="' + i + '" value="' + esc(b.ha) + '">' + (editing ? '' : '<button class="x" data-bx="' + i + '" aria-label="Hapus">' + HP.ic('close') + '</button>') + '</div>'; });
+    F.blok.forEach(function (b, i) { h += '<div class="chip' + (bad.indexOf(b.name) >= 0 || gp[b.name] ? ' red' : '') + '"><b>' + esc(b.name) + '</b><span>ha</span><input type="number" inputmode="decimal" step="0.01" data-b="' + i + '" value="' + esc(b.ha) + '">' + (editing && F.blok.length < 2 ? '' : '<button class="x" data-bx="' + i + '" aria-label="Hapus">' + HP.ic('close') + '</button>') + '</div>'; });
     h += (bad.length && !editing ? '<div class="warn">' + bad.length + ' blok belum bisa ke ' + esc(D.katName(F.kat)) + ' (sudah lewat atau belum terbuka): ' + esc(bad.join(', ')) + '. Hapus blok merah atau ganti kategori.</div>' : '') + (gpn.length ? '<div class="warn">' + gpn.length + ' blok jaraknya kurang dari 7 hari dari tahap sebelumnya: ' + esc(gpn.map(function (n) { return n + ' (paling cepat ' + D.dmy(gp[n]) + ')'; }).join(', ')) + '. Ganti tanggal atau hapus blok merah.</div>' : '') + '<div class="muted">Total ' + D.fmt(totalHa()) + ' ha' + (F.blok.length ? ' (' + F.blok.length + ' blok)' : '') + '</div></div>';
     h += '<div class="g2">' + lab('Tanggal', '<input type="date" data-f="tgl"' + (rc && !editing ? ' min="' + today() + '"' : '') + ' value="' + esc(F.tgl) + '">') + lab('Kategori', '<select data-f="kat"' + (F.blok.length ? '' : ' disabled') + '>' + D.KAT.map(function (k, qi) { return '<option value="' + k[0] + '"' + (F.kat === k[0] ? ' selected' : '') + (lk[qi] ? ' disabled' : '') + '>' + k[1] + '</option>'; }).join('') + '</select>') + '</div>';
     var cn = c === 'manual' ? 'Manual' : c === 'mekanis' ? 'Mekanis' : 'Tanpa';
@@ -194,26 +194,26 @@
     if (kim && F.cara !== 'tanpa') w.herb = F.herb.filter(function (r) { return r.n; }).map(function (r) { return { n: r.n, sat: satOf(r.n), dose: +String(r.dose).replace(',', '.') || 0 }; });
     w.det = D.snap(w);
     var done = function (msg) { HP.toast(msg); close(); if (HP.afterWork) HP.afterWork(); };
-    if (editing) { D.editWorkBlock(editing.id, editing.name, w).then(function () { done('Catatan diubah'); }); return; }
+    if (editing) { D.editWorkPackage(editing.id, w).then(function () { done('Catatan diubah (' + w.blok.length + ' blok)'); }); return; }
     D.logAdd('Input', D.wsum(w) + ' \u00B7 ' + w.blok.map(function (b) { return b.name + ' ' + D.fmt(b.ha); }).join(', ') + ' ha', w.blok.map(function (b) { return b.name; }));
     D.addWork(w).then(function () { done('Tersimpan (' + w.blok.length + ' blok)'); });
   }
   function del() {
-    if (!editing || !confirm('Hapus catatan blok ' + editing.name + '?')) return;
-    D.delWorkBlock(editing.id, editing.name).then(function () { HP.toast('Catatan dihapus'); close(); if (HP.afterWork) HP.afterWork(); });
+    if (!editing || !F.blok.length || !confirm('Hapus catatan ' + (F.blok.length > 1 ? F.blok.length + ' blok ini' : 'blok ' + F.blok[0].name) + '?')) return;
+    D.delWorkBlocks(editing.id, F.blok.map(function (b) { return b.name; })).then(function () { HP.toast('Catatan dihapus'); close(); if (HP.afterWork) HP.afterWork(); });
   }
   function close() { setTimeout(function () { if (HP.kalender) HP.kalender.refresh(); }, 0); pkClose(); editing = null; if (HP.pick) HP.pick = null; var b = document.getElementById('pickBar'); if (b) b.remove(); HP.blokmap.mark([]); if (root) root.remove(); root = null; }
   HP.input = {
-    open: function (jenis, tgl) {
+    open: function (jenis, tgl, blok) {
       if (root) close(); editing = null;
-      F = fresh(jenis || 'krj', tgl ? { tgl: tgl } : null); root = document.createElement('div'); root.className = 'cfm bpf inp'; document.body.appendChild(root);
+      F = fresh(jenis || 'krj', tgl ? { tgl: tgl } : null); if (blok) blok.forEach(addBlok); root = document.createElement('div'); root.className = 'cfm bpf inp'; document.body.appendChild(root);
       root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onChange);
       render();
     },
     edit: function (id, name) {
       var w = D.findWork(id), b = w && w.blok.filter(function (x) { return x.name === name; })[0]; if (!b) return;
       if (root) close();
-      var c = JSON.parse(JSON.stringify(w)); c.blok = [{ name: b.name, ha: b.ha }]; if (!c.apl || !c.apl.length) c.apl = [{ unit: '', impl: '', driver: '' }]; if (c.impl && w.jenis !== 'rcn') c.apl.forEach(function (r) { if (!r.impl) r.impl = c.impl; }); if (!c.herb || !c.herb.length) c.herb = [{ n: '', dose: '' }];
+      var c = JSON.parse(JSON.stringify(w)); c.blok = w.blok.map(function (x) { return { name: x.name, ha: x.ha, max: x.ha }; }); if (!c.apl || !c.apl.length) c.apl = [{ unit: '', impl: '', driver: '' }]; if (c.impl && w.jenis !== 'rcn') c.apl.forEach(function (r) { if (!r.impl) r.impl = c.impl; }); if (!c.herb || !c.herb.length) c.herb = [{ n: '', dose: '' }];
       F = fresh(w.jenis, c); F.kim = w.kim !== false; editing = { id: id, name: name };
       root = document.createElement('div'); root.className = 'cfm bpf inp'; document.body.appendChild(root);
       root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onChange);

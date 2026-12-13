@@ -126,6 +126,22 @@
     if (!w.blok.length) D.works = D.works.filter(function (x) { return x.id !== id; });
     return D.saveWorks();
   };
+  D.delWorkBlocks = function (id, names) {
+    var w = D.findWork(id); if (!w) return Promise.resolve();
+    names.forEach(function (n) { var b = w.blok.filter(function (x) { return x.name === n; })[0]; if (b) D.logAdd('Hapus catatan', D.wsum(w, b), [n]); });
+    w.blok = w.blok.filter(function (x) { return names.indexOf(x.name) < 0; });
+    if (!w.blok.length) D.works = D.works.filter(function (x) { return x.id !== id; });
+    return D.saveWorks();
+  };
+  // ubah paket: nw.blok = blok yang ikut diubah; blok lain di catatan lama tetap berdata lama (catatan dipecah)
+  D.editWorkPackage = function (id, nw) {
+    var w = D.findWork(id); if (!w) return Promise.resolve();
+    var keep = nw.blok.map(function (b) { return b.name; }), rest = w.blok.filter(function (x) { return keep.indexOf(x.name) < 0; });
+    D.logAdd('Ubah catatan', 'Sebelum: ' + D.wsum(w) + '  |  Sesudah: ' + D.wsum(nw) + ' \u00B7 ' + keep.length + ' blok', keep);
+    if (rest.length) { w.blok = rest; nw.id = uid(); nw.at = Date.now(); D.works.push(nw); }
+    else { nw.id = w.id; nw.at = w.at; D.works[D.works.indexOf(w)] = nw; }
+    return D.saveWorks();
+  };
   D.editWorkBlock = function (id, name, nw) {   // nw: catatan baru berisi 1 blok
     var w = D.findWork(id); if (!w) return Promise.resolve();
     var ob = w.blok.filter(function (x) { return x.name === name; })[0];

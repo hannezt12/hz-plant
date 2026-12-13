@@ -11,14 +11,13 @@
   function done() { return D.works.filter(function (w) { return w.jenis !== 'rcn'; }); }
   function dayName(t) { var a = t.split('-'); var d = new Date(+a[0], +a[1] - 1, +a[2]); return HR[d.getDay()] + ', ' + (+a[2]) + ' ' + BLN[+a[1] - 1] + ' ' + a[0]; }
   function cell(tg, mk, isSel, isToday, out) {
-    var h = '<button class="kc' + (isSel ? ' sel' : '') + (isToday ? ' td' : '') + (out ? ' out' : '') + '" data-d="' + tg + '"><b>' + (+tg.slice(8)) + '</b>';
-    function row(arr) { return '<span class="kr">' + arr.map(function (k) { return '<i style="background:' + (mk && mk[k] ? D.set.stage[k] : 'transparent') + '"></i>'; }).join('') + '</span>'; }
-    return h + row(TOP) + row(BOT) + '</button>';
+    function sq(k) { return '<i style="background:' + (mk && mk[k] ? D.set.stage[k] : 'transparent') + '"></i>'; }
+    return '<button class="kc' + (isSel ? ' sel' : '') + (isToday ? ' td' : '') + (out ? ' out' : '') + '" data-d="' + tg + '"><u style="background:' + (mk && mk.p3 ? D.set.stage.p3 : 'transparent') + '"></u><b>' + (+tg.slice(8)) + '</b><span class="kr">' + ['pre', 'spot', 'p1', 'p2'].map(sq).join('') + '</span></button>';
   }
   function view() {
     var first = new Date(Y, M, 1), lead = (first.getDay() + 6) % 7, n = new Date(Y, M + 1, 0).getDate(), pre = new Date(Y, M, 0).getDate(), map = {}, i, h;
     done().forEach(function (w) { (map[w.tgl] = map[w.tgl] || {})[w.kat] = 1; });
-    h = '<div class="ph">' + HP.ttl('b', 'Kalender', 'KAL', 'Kalender').replace('<b ', '<h3 ').replace('</b>', '</h3>') + '</div><div class="pb">';
+    h = '<div class="ph">' + HP.ttl('b', 'Kalender', 'KAL', 'Kalender').replace('<b ', '<h3 ').replace('</b>', '</h3>') + '<span class="kdn">' + HR[new Date(S.slice(0, 4), +S.slice(5, 7) - 1, +S.slice(8)).getDay()] + '</span></div><div class="pb">';
     h += '<div class="kh"><button class="ab2" data-m="-1" aria-label="Bulan sebelumnya"><span class="rv">' + HP.ic('chev') + '</span></button><b>' + BLN[M] + ' ' + Y + '</b><button class="ab2" data-m="1" aria-label="Bulan berikutnya">' + HP.ic('chev') + '</button></div>';
     h += '<div class="kg kw">' + ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div><div class="kg">';
     var t = today(), cells = Math.ceil((lead + n) / 7) * 7;
@@ -27,15 +26,15 @@
       if (d < 1) { m = M - 1; if (m < 0) { m = 11; y--; } d = pre + d; out = true; } else if (d > n) { m = M + 1; if (m > 11) { m = 0; y++; } d = d - n; out = true; }
       var tg = ymd(y, m, d); h += cell(tg, map[tg], tg === S, tg === t, out);
     }
-    h += '</div><div class="kl">' + BOT.concat(TOP).map(function (k) { return '<span><i style="background:' + D.set.stage[k] + '"></i>' + esc(D.katName(k)) + '</span>'; }).join('') + '</div>';
+    h += '</div><div class="kl">' + ['pre', 'spot', 'p1', 'p2', 'p3'].map(function (k) { return '<span><i style="background:' + D.set.stage[k] + '"></i>' + esc(D.katName(k)) + '</span>'; }).join('') + '</div>';
     var ws = done().filter(function (w) { return w.tgl === S; }), ha = 0;
     ws.forEach(function (w) { w.blok.forEach(function (b) { ha += +b.ha || 0; }); });
-    h += '<div class="gh">' + esc(dayName(S)) + '</div><div class="muted">' + (ws.length ? ws.length + ' pekerjaan · ' + D.fmt(ha) + ' ha' : 'Belum ada pekerjaan') + '</div>';
+    h += '<div class="muted kn">' + (ws.length ? ws.length + ' pekerjaan · ' + D.fmt(ha) + ' ha' : 'Belum ada pekerjaan') + '</div>';
     ws.forEach(function (w) {
       h += '<div class="kw2"><div class="kt"><i class="kd" style="background:' + D.set.stage[w.kat] + '"></i><b>' + esc(D.katName(w.kat)) + '</b> · ' + esc(D.caraName(w.cara)) + (w.vendor ? ' · ' + esc(w.vendor) + (w.sub ? ' / ' + esc(w.sub) : '') : '') + '</div><div class="kb">' +
         w.blok.map(function (b) { return '<button class="chip" data-we="' + w.id + '" data-bn="' + esc(b.name) + '"><b>' + esc(b.name) + '</b> ' + D.fmt(b.ha) + ' ha</button>'; }).join('') + '</div></div>';
     });
-    h += '</div><div class="pf"><div class="g2"><button class="btn sec" data-close="1">Tutup</button><button class="btn" data-add="1">+ Tambah pekerjaan</button></div></div>';
+    h += '</div><div class="pf"><div class="g2"><button class="btn sec" data-close="1">Tutup</button><button class="btn" data-add="1">Input pekerjaan</button></div></div>';
     return h;
   }
   function render() { var o = root.querySelector('.pb'), sc = o ? o.scrollTop : 0; root.innerHTML = '<div>' + view() + '</div>'; root.querySelector('.pb').scrollTop = sc; }

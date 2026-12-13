@@ -1,4 +1,4 @@
-/* HZ Plant v0.9.5 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
+/* HZ Plant v0.9.6 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
 (function () {
   'use strict';
   function $(i) { return document.getElementById(i); }
@@ -226,12 +226,12 @@
   }
   function openSheet(b) {
     var sh = $('sheet'), A = HP.warna.info(b.name), canSv = A && A.S >= 2 && (A.done || A.pend[A.S]);
-    sh.innerHTML = '<div class="phr"><h3>' + esc(b.name) + '</h3>' + (canSv ? '<button class="ab ghost" id="shSv" aria-label="Survei">' + HP.ic('check') + '</button>' : '') + '<button class="ab ghost" id="shSd" aria-label="Kirim">' + HP.ic('send') + '</button><button class="ab ghost" id="shEd" aria-label="Status tanaman">' + HP.ic('edit') + '</button></div><div class="r"><span>Luas</span><span>' + fmtHa(b) + ' ha</span></div>' + hist(b);
+    sh.innerHTML = '<div class="phr"><h3>' + esc(b.name) + '</h3>' + (canSv ? '<button class="ab ghost" id="shSv" aria-label="Survei">' + HP.ic('check') + '</button>' : '') + '<button class="ab ghost" id="shSd" aria-label="Kirim">' + HP.ic('send') + '</button><button class="ab ghost" id="shEd" aria-label="Input pekerjaan">' + HP.ic('edit') + '</button></div><div class="r"><span>Luas</span><span>' + fmtHa(b) + ' ha</span></div>' + hist(b);
     sh.hidden = false; document.documentElement.classList.add('shO'); HP.blokmap.select(b); sh.scrollTop = 0;
     HP.tag(sh.querySelector('h3'), 'BLK', 'Peta \u203A Blok ' + b.name);
     sh.onclick = function (e) {
       var t = e.target.closest && e.target.closest('button, [data-we], [data-se], [data-sve], [data-ke]'); if (!t) return;
-      if (t.id === 'shEd') HP.status.open(b.name);
+      if (t.id === 'shEd') HP.input.open('krj', null, [b]);
       else if (t.id === 'shSv') HP.survei.open(b.name);
       else if (t.id === 'shSd') HP.kolase.open(b);
       else if (t.getAttribute('data-we')) HP.input.edit(t.getAttribute('data-we'), b.name);
@@ -297,7 +297,10 @@
     $('bLost').onclick = function () { HP.halaman.cek(); };
     $('mCek').onclick = function () { drawer(false); HP.halaman.cek(); };
     $('mKal').onclick = function () { drawer(false); HP.kalender.open(); };
-    $('bInput').onclick = function () { if (!S.blocks.length) { toast('Impor blok dulu'); return; } HP.input.open('krj'); };
+    (function () { var HRN = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+      function lab() { var d = new Date(), p = function (n) { return ('0' + n).slice(-2); }; $('bDate').textContent = HRN[d.getDay()] + ' ' + p(d.getDate()) + '-' + p(d.getMonth() + 1) + '-' + d.getFullYear(); }
+      lab(); document.addEventListener('visibilitychange', lab); setInterval(lab, 60000);
+      $('bDate').onclick = function () { HP.kalender.open(); }; })();
     function acc(btn, box, arr) { $(btn).onclick = function () { var o = $(box).hidden; $(box).hidden = !o; $(arr).innerHTML = HP.ic(o ? 'expand' : 'chev'); }; }
     acc('mLst', 'lstBox', 'mLstA'); acc('mTpl', 'tplBox', 'mTplA');
     HP.tag($('drawer').querySelector('h1'), 'MNU', 'Menu'); HP.tag($('busyT'), 'PRG', 'Proses'); HP.tag($('bgT'), 'PRG.LAT', 'Proses latar');

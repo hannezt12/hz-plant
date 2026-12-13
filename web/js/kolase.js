@@ -70,12 +70,16 @@
   function page(G, pg) {
     var cv = document.createElement('canvas'); cv.width = PW; cv.height = PH; var ctx = cv.getContext('2d');
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, PW, PH);
-    var per = K.per, pages = Math.ceil(K.blok.length / per), M = 40, HEAD = 170;
-    ctx.fillStyle = '#111827'; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.font = 'bold 40px sans-serif'; ctx.fillText('Kolase pekerjaan ' + D.katName(K.kat), M, 70);
-    ctx.font = '28px sans-serif';
-    ctx.fillText('Vendor: ' + (K.vendor || '-') + (K.sub ? ' / ' + K.sub : ''), M, 110);
-    ctx.fillText('Tanggal: ' + D.dmy(K.tgl) + '   ·   ' + K.blok.length + ' blok · ' + D.fmt(totalHa()) + ' ha', M, 148);
-    ctx.textAlign = 'right'; ctx.fillText('Lembar ' + (pg + 1) + ' / ' + pages, PW - M, 70); ctx.fillText('Skala 1/' + K.den, PW - M, 110); ctx.textAlign = 'left';
+    var per = K.per, pages = Math.ceil(K.blok.length / per), M = 40, HEAD = 226;
+    var BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'], HRN = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'], q = K.tgl.split('-'), dd = new Date(+q[0], +q[1] - 1, +q[2]);
+    var tg = HRN[dd.getDay()] + ', ' + (+q[2]) + ' ' + BLN[+q[1] - 1] + ' ' + q[0];
+    ctx.fillStyle = '#111827'; ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.font = 'bold 46px sans-serif'; ctx.fillText('PROGRAM ' + D.katName(K.kat).toUpperCase(), M, 62);
+    ctx.font = '26px sans-serif'; ctx.fillStyle = '#4B5563'; ctx.fillText('Pengendalian Gulma', M, 96);
+    ctx.fillStyle = '#111827'; ctx.font = '28px sans-serif';
+    ctx.fillText('Vendor: ' + (K.vendor || '-') + (K.sub ? ' / ' + K.sub : ''), M, 134);
+    ctx.fillText(tg + '   \u00B7   ' + K.blok.length + ' blok \u00B7 ' + D.fmt(totalHa()) + ' ha', M, 170);
+    ctx.fillText('Pengawas penanggung jawab: ' + (K.pengawas || '-'), M, 206);
+    ctx.textAlign = 'right'; ctx.fillText('Lembar ' + (pg + 1) + ' / ' + pages, PW - M, 62); ctx.fillText('Skala 1/' + K.den, PW - M, 96); ctx.textAlign = 'left';
     var gx = 16, aw = PW - 2 * M, ah = PH - HEAD - M, cells = [], i, c;
     if (per === 2) { var ph = (ah - gx) / 2; cells = [[M, HEAD, aw, ph], [M, HEAD + ph + gx, aw, ph]]; }
     else { var cw = (aw - gx) / 2, ch = (ah - gx) / 2; cells = [[M, HEAD, cw, ch], [M + cw + gx, HEAD, cw, ch], [M, HEAD + ch + gx, cw, ch], [M + cw + gx, HEAD + ch + gx, cw, ch]]; }
@@ -83,6 +87,7 @@
       var idx = pg * per + i; if (idx >= K.blok.length) break; c = cells[i];
       panel(ctx, G, c[0], c[1], c[2], c[3], K.blok[idx].name, idx + 1, K.den, K.kat);
     }
+    ctx.font = '18px sans-serif'; ctx.fillStyle = '#6B7280'; ctx.textAlign = 'center'; ctx.fillText('Dibuat dengan HZ Plant', PW / 2, PH - 14);
     return cv;
   }
 
@@ -117,7 +122,7 @@
         cvs.forEach(function (cv, n) { if (n) d.addPage(); d.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, w, h); });
         return [{ name: base + '.pdf', blob: d.output('blob'), mime: 'application/pdf' }];
       });
-      p.then(function (fs) { D.addKol({ tgl: K.tgl, kat: K.kat, vendor: K.vendor, sub: K.sub, blok: K.blok.map(function (b) { return b.name; }), per: K.per, den: K.den }); return fs; }).then(deliver).then(function () { D.logAdd('Kirim kolase', D.katName(K.kat) + ' · ' + (K.vendor || '') + ' · ' + K.blok.length + ' blok', K.blok.map(function (b) { return b.name; })); }).catch(function (e) { if (e && /cancel/i.test(String(e.message || e))) return; HP.toast('Gagal mengirim: ' + (e && e.message ? e.message : e), 3000); });
+      p.then(function (fs) { D.addKol({ tgl: K.tgl, kat: K.kat, vendor: K.vendor, sub: K.sub, pengawas: K.pengawas || '', blok: K.blok.map(function (b) { return b.name; }), per: K.per, den: K.den }); return fs; }).then(deliver).then(function () { D.logAdd('Kirim kolase', D.katName(K.kat) + ' · ' + (K.vendor || '') + ' · ' + K.blok.length + ' blok', K.blok.map(function (b) { return b.name; })); }).catch(function (e) { if (e && /cancel/i.test(String(e.message || e))) return; HP.toast('Gagal mengirim: ' + (e && e.message ? e.message : e), 3000); });
     }, 50);
   }
 
@@ -134,6 +139,7 @@
     if (dup.length) h += '<div class="warn">Sudah pernah dikirim untuk ' + esc(D.katName(K.kat)) + ': ' + esc(dup.join(', ')) + '. Tetap boleh dikirim lagi.</div>';
     h += '<div class="g2"><label>Vendor<select data-f="vendor"><option value="">Pilih</option>' + vendors().map(function (v) { return '<option' + (K.vendor === v.nama ? ' selected' : '') + '>' + esc(v.nama) + '</option>'; }).join('') + '</select></label>';
     h += '<label>Sub vendor<select data-f="sub"' + (subs().length ? '' : ' disabled') + '><option value="">-</option>' + subs().map(function (v) { return '<option' + (K.sub === v.nama ? ' selected' : '') + '>' + esc(v.nama) + '</option>'; }).join('') + '</select></label></div>';
+    h += '<label>Pengawas penanggung jawab<select data-f="pengawas"><option value="">Pilih</option>' + (D.lists.pengawas || []).map(function (v) { return '<option' + (K.pengawas === v.nama ? ' selected' : '') + '>' + esc(v.nama) + '</option>'; }).join('') + '</select></label>';
     h += '<div class="g2"><label>Kategori<select data-f="kat">' + D.KAT.map(function (k) { return '<option value="' + k[0] + '"' + (K.kat === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></label><label>Tanggal<input type="date" data-f="tgl" value="' + esc(K.tgl) + '"></label></div>';
     h += '<label>Panel per lembar<div class="seg"><button data-per="2" class="' + (K.per === 2 ? 'on' : '') + '">2 panel</button><button data-per="4" class="' + (K.per === 4 ? 'on' : '') + '">4 panel</button></div></label>';
     h += '<label>Skala (bagian peta tiap sketsa)<div class="seg s4">' + DEN.map(function (d) { return '<button data-den="' + d + '" class="' + (K.den === d ? 'on' : '') + '">1/' + d + '</button>'; }).join('') + '</div></label>';
@@ -185,7 +191,7 @@
   HP.kolase = {
     open: function (b) {
       if (root) close();
-      K = { blok: b ? [{ name: b.name, ha: +b.ha || 0 }] : [], vendor: '', sub: '', kat: b ? katOpen(b.name) : 'p1', tgl: today(), per: 4, den: 9 };
+      K = { blok: b ? [{ name: b.name, ha: +b.ha || 0 }] : [], vendor: '', sub: '', pengawas: '', kat: b ? katOpen(b.name) : 'p1', tgl: today(), per: 4, den: 9 };
       root = document.createElement('div'); root.className = 'cfm bpf inp kol'; document.body.appendChild(root);
       root.addEventListener('click', onClick); root.addEventListener('change', onChange);
       root.addEventListener('input', function (e) { if (e.target.id === 'kBl') sug(); });
