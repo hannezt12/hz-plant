@@ -1,4 +1,4 @@
-/* HZ Plant v0.9.2 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
+/* HZ Plant v0.9.3 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
 (function () {
   'use strict';
   function $(i) { return document.getElementById(i); }
@@ -151,8 +151,11 @@
   var limB = null;
   function setLimit() { // batas geser dalam piksel layar: tetap 7% lebar layar di zoom berapa pun
     if (!limB || mode !== 'peta') return;
-    var z = map.getZoom(), m = map.getSize().x * 0.07, sw = map.project(limB.getSouthWest(), z), ne = map.project(limB.getNorthEast(), z);
-    map.setMaxBounds(L.latLngBounds(map.unproject(L.point(sw.x - m, sw.y + m), z), map.unproject(L.point(ne.x + m, ne.y - m), z)));
+    var z = map.getZoom(), sz = map.getSize(), m = sz.x * 0.07, top = sz.y * 0.11, bot = sz.y * 0.14, sh = $('sheet'), pb = document.getElementById('pickBar');
+    if (sh && !sh.hidden) bot = Math.max(bot, sh.offsetHeight + 16);   // panel blok terbuka: margin bawah = tinggi panel
+    if (pb) bot = Math.max(bot, pb.offsetHeight + 16);
+    var sw = map.project(limB.getSouthWest(), z), ne = map.project(limB.getNorthEast(), z);
+    map.setMaxBounds(L.latLngBounds(map.unproject(L.point(sw.x - m, sw.y + bot), z), map.unproject(L.point(ne.x + m, ne.y - top), z)));
   }
   function drawAll(fit) {
     HP.blokmap.set(S.blocks);
@@ -196,7 +199,8 @@
   }
 
   // ---------- lembar blok ----------
-  function closeSheet() { $('sheet').hidden = true; document.documentElement.classList.remove('shO'); HP.sheetBlock = null; HP.blokmap.select(null); }
+  function closeSheet() { if ($('sheet').hidden) return; $('sheet').hidden = true; document.documentElement.classList.remove('shO'); HP.sheetBlock = null; HP.blokmap.select(null); setLimit(); }
+  HP.closeSheet = closeSheet;
   function fmtHa(b) { return (b.hs === 'pdf' ? '' : '~') + String(b.ha).replace('.', ','); }
   HP.fmtHa = fmtHa;
   HP.openSheet = function (b) { openSheet(b); };
@@ -242,6 +246,9 @@
       }
     };
     HP.sheetBlock = b;
+    setLimit();   // margin bawah menyesuaikan tinggi panel
+    var sz = map.getSize(), c = map.latLngToContainerPoint(L.latLngBounds(b.pts).getCenter()), vt = sz.y * 0.115, vb = sz.y - sh.offsetHeight;
+    if (c.y > vb - 24 || c.y < vt) map.panBy([0, c.y - (vt + vb) / 2], { animate: true });   // blok terpilih digeser ke area yang terlihat
   }
   HP.afterWork = function () {
     HP.redraw(); refreshLost();

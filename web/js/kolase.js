@@ -159,7 +159,7 @@
   }
   function add(b) { if (K.blok.some(function (x) { return x.name === b.name; })) return false; K.blok.push({ name: b.name, ha: +b.ha || 0 }); return true; }
   function pick() {
-    picking = true; root.style.display = 'none';
+    if (HP.closeSheet) HP.closeSheet(); picking = true; root.style.display = 'none';
     var bar = document.createElement('div'); bar.id = 'pickBar'; bar.innerHTML = HP.ttl('b', 'Pilih blok di peta', 'KLS.PLH', 'Kolase › Pilih blok di peta') + '<span id="pkN"></span><button class="btn" id="pkOk">Selesai</button>'; document.body.appendChild(bar);
     function upd() { document.getElementById('pkN').textContent = K.blok.length + ' blok'; }
     upd();

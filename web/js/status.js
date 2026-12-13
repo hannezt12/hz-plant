@@ -44,7 +44,7 @@
     if (g('data-save')) save();
   }
   function pick() {
-    picking = true; root.style.display = 'none';
+    if (HP.closeSheet) HP.closeSheet(); picking = true; root.style.display = 'none';
     var bar = document.createElement('div'); bar.id = 'pickBar'; bar.innerHTML = HP.ttl('b', 'Pilih blok di peta', 'STS.PLH', 'Menu › Status tanaman › Pilih blok di peta') + '<span id="pkN"></span><button class="btn" id="pkOk">Selesai</button>'; document.body.appendChild(bar);
     function upd() { document.getElementById('pkN').textContent = F.blok.length + ' blok'; }
     upd();
