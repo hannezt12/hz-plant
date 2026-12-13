@@ -202,11 +202,11 @@
     if (!editing || !confirm('Hapus catatan blok ' + editing.name + '?')) return;
     D.delWorkBlock(editing.id, editing.name).then(function () { HP.toast('Catatan dihapus'); close(); if (HP.afterWork) HP.afterWork(); });
   }
-  function close() { pkClose(); editing = null; if (HP.pick) HP.pick = null; var b = document.getElementById('pickBar'); if (b) b.remove(); HP.blokmap.mark([]); if (root) root.remove(); root = null; }
+  function close() { setTimeout(function () { if (HP.kalender) HP.kalender.refresh(); }, 0); pkClose(); editing = null; if (HP.pick) HP.pick = null; var b = document.getElementById('pickBar'); if (b) b.remove(); HP.blokmap.mark([]); if (root) root.remove(); root = null; }
   HP.input = {
-    open: function (jenis) {
+    open: function (jenis, tgl) {
       if (root) close(); editing = null;
-      F = fresh(jenis || 'krj'); root = document.createElement('div'); root.className = 'cfm bpf inp'; document.body.appendChild(root);
+      F = fresh(jenis || 'krj', tgl ? { tgl: tgl } : null); root = document.createElement('div'); root.className = 'cfm bpf inp'; document.body.appendChild(root);
       root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onChange);
       render();
     },

@@ -1,4 +1,4 @@
-/* HZ Plant v0.9.4 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
+/* HZ Plant v0.9.5 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
 (function () {
   'use strict';
   function $(i) { return document.getElementById(i); }
@@ -273,6 +273,7 @@
     if (HP.survei.isOpen()) { if (HP.survei.picking()) document.getElementById('pkOk').click(); else HP.survei.close(); return true; }
     if (HP.status.isOpen()) { if (HP.status.picking()) document.getElementById('pkOk').click(); else HP.status.close(); return true; }
     if (HP.input.isOpen()) { if (HP.input.picking()) document.getElementById('pkOk').click(); else HP.input.close(); return true; }
+    if (HP.kalender.isOpen()) { HP.kalender.close(); return true; }
     if (!$('sr').hidden) { $('sr').hidden = true; return true; }
     if (!$('drawer').hidden) { if (HP.menu.tplDirty()) { if (!confirm('Buang perubahan tampilan peta?')) return true; HP.menu.tplRevert(); } drawer(false); return true; }
     if (!$('sheet').hidden) { closeSheet(); return true; }
@@ -295,6 +296,7 @@
     $('mLog').onclick = function () { drawer(false); HP.halaman.log(); };
     $('bLost').onclick = function () { HP.halaman.cek(); };
     $('mCek').onclick = function () { drawer(false); HP.halaman.cek(); };
+    $('mKal').onclick = function () { drawer(false); HP.kalender.open(); };
     $('bInput').onclick = function () { if (!S.blocks.length) { toast('Impor blok dulu'); return; } HP.input.open('krj'); };
     function acc(btn, box, arr) { $(btn).onclick = function () { var o = $(box).hidden; $(box).hidden = !o; $(arr).innerHTML = HP.ic(o ? 'expand' : 'chev'); }; }
     acc('mLst', 'lstBox', 'mLstA'); acc('mTpl', 'tplBox', 'mTplA');
