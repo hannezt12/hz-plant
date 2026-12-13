@@ -6,17 +6,17 @@
   function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function fresh(jenis, old) {
     var o = old || {};
-    return { jenis: jenis, tgl: o.tgl || today(), kat: o.kat || 'pre', cara: o.cara || 'manual', kim: o.kim !== false, pengawas: o.pengawas || '', vendor: o.vendor || '', sub: o.sub || '', tenaga: o.tenaga || '', unitTgk: o.unitTgk || '', driverTgk: o.driverTgk || '', impl: o.impl || '', apl: o.apl || [{ unit: '', driver: '' }], herb: o.herb || [{ n: '', dose: '' }], blok: o.blok || [], cat: o.cat || '' };
+    return { jenis: jenis, tgl: o.tgl || today(), kat: o.kat || 'pre', cara: o.cara || 'manual', kim: o.kim !== false, pengawas: o.pengawas || '', vendor: o.vendor || '', sub: o.sub || '', tenaga: o.tenaga || '', unitTgk: o.unitTgk || '', driverTgk: o.driverTgk || '', impl: o.impl || '', apl: o.apl || [{ unit: '', impl: '', driver: '' }], herb: o.herb || [{ n: '', dose: '' }], blok: o.blok || [], cat: o.cat || '' };
   }
   // kolom ketik-saran: ketik nama / NIP / no unit, saran muncul (lihat ta())
   function sel(f, key, val, i, k) {
     var at = i == null ? ' data-f="' + f + '"' : ' data-a="' + f + '" data-i="' + i + '" data-k="' + k + '"';
-    return '<input class="tai"' + at + ' data-l="' + key + '" value="' + esc(val) + '" placeholder="Pilih" readonly autocomplete="off">';
+    return '<span class="tw"><input class="tai"' + at + ' data-l="' + key + '" value="' + esc(val) + '" placeholder="Pilih" readonly autocomplete="off"></span>';
   }
   function lab(t, h) { return '<label>' + t + h + '</label>'; }
   function totalHa() { return F.blok.reduce(function (s, b) { return s + (+b.ha || 0); }, 0); }
   function herbSel(r, i) {
-    return '<input class="tai" data-a="herb" data-i="' + i + '" data-k="n" data-l="herb" value="' + esc(r.n) + '" placeholder="Pilih" readonly autocomplete="off">';
+    return '<span class="tw"><input class="tai" data-a="herb" data-i="' + i + '" data-k="n" data-l="herb" value="' + esc(r.n) + '" placeholder="Pilih" readonly autocomplete="off"></span>';
   }
   function subOf(v) { var l = D.lists.vendor || []; for (var i = 0; i < l.length; i++) if (l[i].nama === v) return l[i].sub || []; return []; }
   function satOf(n) { var l = D.lists.herb || []; for (var i = 0; i < l.length; i++) if (l[i].n === n) return l[i].sat; return 'liter'; }
@@ -42,10 +42,11 @@
     h += '<div class="g2"><label>Cara<button class="btn cy" data-cy="cara">' + cn + HP.ic('sync', 20) + '</button></label>' + (c === 'mekanis' ? '<label>Jenis<button class="btn cy" data-cy="kim">' + (kim ? 'Chemical' : 'Non-chemical') + HP.ic('sync', 20) + '</button></label>' : '<span></span>') + '</div>';
     if (!rc && c === 'manual') h += '<div class="g3t">' + lab('Pengawas', sel('pengawas', 'pengawas', F.pengawas)) + lab('Mandor / Vendor', sel('vendor', 'vendor', F.vendor)) + lab('Tenaga', '<input type="number" inputmode="numeric" max="999" data-f="tenaga" value="' + esc(F.tenaga) + '">') + '</div>';
     if (!rc && c === 'manual' && F.vendor && subOf(F.vendor).length) h += '<div class="g2">' + lab('Sub vendor', sel('sub', 'sub', F.sub)) + '<span></span></div>';
-    if (!rc && c === 'mekanis') h += '<div class="g3p">' + lab('Pengawas', sel('pengawas', 'pengawas', F.pengawas)) + lab('Implemen', sel('impl', kim ? 'implKim' : 'implNon', F.impl)) + '<button class="ab" data-aa="1" aria-label="Tambah unit aplikasi">' + HP.ic('add') + '</button></div>';
+    if (!rc && c === 'mekanis') h += lab('Pengawas', sel('pengawas', 'pengawas', F.pengawas));
     if (rc && c === 'mekanis') h += lab('Implemen', sel('impl', kim ? 'implKim' : 'implNon', F.impl));
     if (!rc && c === 'mekanis') {
-      F.apl.forEach(function (r, i) { h += '<div class="g3">' + lab('Unit aplikasi', sel('apl', 'unitApl', r.unit, i, 'unit')) + lab('Driver', sel('apl', 'driver', r.driver, i, 'driver')) + (F.apl.length > 1 ? '<button class="x" data-ax="' + i + '" aria-label="Hapus">' + HP.ic('close') + '</button>' : '<span></span>') + '</div>'; });
+      F.apl.forEach(function (r, i) { h += '<div class="g4">' + lab('Unit aplikasi', sel('apl', 'unitApl', r.unit, i, 'unit')) + lab('Implemen', sel('apl', kim ? 'implKim' : 'implNon', r.impl, i, 'impl')) + lab('Driver', sel('apl', 'driver', r.driver, i, 'driver')) + (F.apl.length > 1 ? '<button class="x" data-ax="' + i + '" aria-label="Hapus">' + HP.ic('close') + '</button>' : '<span></span>') + '</div>'; });
+      h += '<button class="btn sec" data-aa="1">+ Tambah unit</button>';
     }
     var tank = !rc && ((c === 'manual') || (c === 'mekanis' && kim));
     if (tank) h += '<div class="g2">' + lab('Unit tangki', sel('unitTgk', 'unitTgk', F.unitTgk)) + lab('Driver tangki', sel('driverTgk', 'driver', F.driverTgk)) + '</div>';
@@ -61,7 +62,7 @@
     return '<div class="ph">' + ttl + '</div><div class="pb">' + h + '</div><div class="pf">' + (editing ? '<div class="g3f"><button class="btn sec" data-close="1">Batal</button><button class="btn dng" data-del="1">Hapus</button><button class="btn" data-save="1">Simpan</button></div>' : '<div class="g2"><button class="btn sec" data-close="1">Batal</button><button class="btn" data-save="1"' + (bad.length || gpn.length || !F.blok.length ? ' disabled' : '') + '>Simpan</button></div>') + '</div>';
   }
   function marks() { var m = {}; F.blok.forEach(function (b) { m[b.name] = 1; }); HP.blokmap.mark(HP.blocks().filter(function (b) { return m[b.name]; })); }
-  function render() { pkClose(); var o = root.querySelector('.pb'), sc = o ? o.scrollTop : 0, fo = document.activeElement && document.activeElement.id === 'iBl'; root.innerHTML = '<div>' + view() + '</div>'; root.querySelector('.pb').scrollTop = sc; sug(); marks(); }
+  function render() { pkClose(); var o = root.querySelector('.pb'), sc = o ? o.scrollTop : 0, fo = document.activeElement && document.activeElement.id === 'iBl'; root.innerHTML = '<div>' + view() + '</div>'; root.querySelector('.pb').scrollTop = sc; sug(); marks(); marq(); }
   function sug() {
     var q = (document.getElementById('iBl') || {}).value; q = (q || '').replace(/\s+/g, '').toUpperCase(); var box = document.getElementById('iSg'); if (!box) return;
     var r = [], have = {}; F.blok.forEach(function (b) { have[b.name] = 1; });
@@ -81,9 +82,23 @@
   }
   // kolom pilihan: tidak bisa tulis bebas. Tap kolom -> panel pilih (daftar + kolom cari tepat di atas keyboard)
   var pkEl = null, pkBox = null;
+  // teks panjang di kolom pilihan: berjalan pelan (±25 px/detik), jeda 1,5 detik di awal dan akhir, berulang
+  function marq(scope) {
+    [].forEach.call((scope || root).querySelectorAll('.tw'), function (w) {
+      var inp = w.querySelector('input'), old = w.querySelector('.tmc'); if (old) old.remove(); inp.classList.remove('mq');
+      if (!inp.value || inp.scrollWidth <= inp.clientWidth + 1 || !w.animate) return;
+      var cs = getComputedStyle(inp), c = document.createElement('span'), t = document.createElement('span');
+      c.className = 'tmc'; c.style.paddingLeft = cs.paddingLeft; c.style.paddingRight = cs.paddingRight; t.textContent = inp.value; t.style.font = cs.font; t.style.color = cs.color; c.appendChild(t); w.appendChild(c);
+      var d = t.scrollWidth - (inp.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)); if (d <= 0) { c.remove(); return; }
+      inp.classList.add('mq');
+      var mv = d / 25 * 1000, tot = 3000 + mv, o1 = 1500 / tot, o2 = (1500 + mv) / tot;
+      t.animate([{ transform: 'translateX(0)', offset: 0 }, { transform: 'translateX(0)', offset: o1 }, { transform: 'translateX(-' + d + 'px)', offset: o2 }, { transform: 'translateX(-' + d + 'px)', offset: 1 }], { duration: tot, iterations: Infinity });
+    });
+  }
   function setVal(t, v) {
     var a = t.getAttribute('data-a'), f = t.getAttribute('data-f'); t.value = v;
     if (a) F[a][+t.getAttribute('data-i')][t.getAttribute('data-k')] = v; else if (f) F[f] = v;
+    var w = t.closest('.tw'); if (w) marq(w.parentNode);
   }
   function pkClose() { if (pkBox) pkBox.remove(); pkBox = null; pkEl = null; }
   function pkItems(key, q) {
@@ -96,7 +111,7 @@
     m.sort(function (x, y) { return x[2] - y[2]; }); return m;
   }
   function pkOpen(t) {
-    pkClose(); pkEl = t; var key = t.getAttribute('data-l'), lbl = (t.parentNode.firstChild.textContent || '').trim() || 'Pilih';
+    pkClose(); pkEl = t; var key = t.getAttribute('data-l'), lbl = ((t.closest('label') || t.parentNode).firstChild.textContent || '').trim() || 'Pilih';
     pkBox = document.createElement('div'); pkBox.id = 'pk';
     pkBox.innerHTML = '<div class="pkb"><div class="pkh"><b>' + esc(lbl) + '</b><button data-pc="1" aria-label="Tutup">' + HP.ic('close') + '</button></div><div class="pkl"></div><div class="pks"><input id="pkQ" placeholder="Ketik untuk mencari" autocomplete="off"></div></div>';
     document.body.appendChild(pkBox);
@@ -142,8 +157,8 @@
     var g = function (n) { return t.getAttribute(n); };
     if (g('data-j')) { F = fresh(g('data-j'), F); if (F.jenis === 'rcn' && !editing && F.tgl < today()) F.tgl = today(); render(); return; }
     if (g('data-cy') === 'cara') { F.cara = F.cara === 'manual' ? 'mekanis' : F.cara === 'mekanis' ? 'tanpa' : 'manual'; render(); return; }
-    if (g('data-cy') === 'kim') { F.kim = !F.kim; F.impl = ''; render(); return; }
-    if (g('data-aa')) { F.apl.push({ unit: '', driver: '' }); render(); return; }
+    if (g('data-cy') === 'kim') { F.kim = !F.kim; F.impl = ''; F.apl.forEach(function (r) { r.impl = ''; }); render(); return; }
+    if (g('data-aa')) { F.apl.push({ unit: '', impl: '', driver: '' }); render(); return; }
     if (g('data-ax') != null) { F.apl.splice(+g('data-ax'), 1); render(); return; }
     if (g('data-ha')) { F.herb.push({ n: '', dose: '' }); render(); return; }
     if (g('data-hx') != null) { F.herb.splice(+g('data-hx'), 1); render(); return; }
@@ -169,11 +184,11 @@
     if (!editing) { var ki = D.KAT.map(function (k) { return k[0]; }).indexOf(F.kat); if (F.blok.some(function (b) { return HP.warna.passed(b.name, ki); })) { HP.toast('Ada blok yang belum bisa ke kategori ini'); return; } }
     var w = { jenis: F.jenis, tgl: F.tgl, kat: F.kat, cara: F.cara, cat: F.cat.trim(), blok: F.blok.map(function (b) { return { name: b.name, ha: +String(b.ha).replace(',', '.') || 0 }; }) };
     var kim = F.cara === 'mekanis' ? F.kim : (F.cara === 'manual');
-    if (F.cara === 'mekanis') { w.kim = F.kim; w.impl = F.impl; }
+    if (F.cara === 'mekanis') { w.kim = F.kim; if (F.jenis === 'rcn') w.impl = F.impl; }
     if (F.jenis === 'krj') {
       if (F.cara !== 'tanpa') w.pengawas = F.pengawas;
       if (F.cara === 'manual') { w.vendor = F.vendor; if (F.sub) w.sub = F.sub; w.tenaga = +F.tenaga || 0; }
-      if (F.cara === 'mekanis') w.apl = F.apl.filter(function (r) { return r.unit || r.driver; });
+      if (F.cara === 'mekanis') w.apl = F.apl.filter(function (r) { return r.unit || r.driver || r.impl; });
       if (kim && F.cara !== 'tanpa') { w.unitTgk = F.unitTgk; w.driverTgk = F.driverTgk; }
     }
     if (kim && F.cara !== 'tanpa') w.herb = F.herb.filter(function (r) { return r.n; }).map(function (r) { return { n: r.n, sat: satOf(r.n), dose: +String(r.dose).replace(',', '.') || 0 }; });
@@ -198,7 +213,7 @@
     edit: function (id, name) {
       var w = D.findWork(id), b = w && w.blok.filter(function (x) { return x.name === name; })[0]; if (!b) return;
       if (root) close();
-      var c = JSON.parse(JSON.stringify(w)); c.blok = [{ name: b.name, ha: b.ha }]; if (!c.apl || !c.apl.length) c.apl = [{ unit: '', driver: '' }]; if (!c.herb || !c.herb.length) c.herb = [{ n: '', dose: '' }];
+      var c = JSON.parse(JSON.stringify(w)); c.blok = [{ name: b.name, ha: b.ha }]; if (!c.apl || !c.apl.length) c.apl = [{ unit: '', impl: '', driver: '' }]; if (c.impl && w.jenis !== 'rcn') c.apl.forEach(function (r) { if (!r.impl) r.impl = c.impl; }); if (!c.herb || !c.herb.length) c.herb = [{ n: '', dose: '' }];
       F = fresh(w.jenis, c); F.kim = w.kim !== false; editing = { id: id, name: name };
       root = document.createElement('div'); root.className = 'cfm bpf inp'; document.body.appendChild(root);
       root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onChange);

@@ -51,7 +51,7 @@
     if (w.impl) d.impl = cp(find(w.kim === false ? 'implNon' : 'implKim', w.impl));
     if (w.unitTgk) d.unitTgk = cp(find('unitTgk', w.unitTgk));
     if (w.driverTgk) d.driverTgk = cp(find('driver', w.driverTgk));
-    if (w.apl && w.apl.length) d.apl = w.apl.map(function (r) { return { unit: cp(find('unitApl', r.unit)), driver: cp(find('driver', r.driver)) }; });
+    if (w.apl && w.apl.length) d.apl = w.apl.map(function (r) { return { unit: cp(find('unitApl', r.unit)), impl: cp(find(w.kim === false ? 'implNon' : 'implKim', r.impl)), driver: cp(find('driver', r.driver)) }; });
     if (w.herb && w.herb.length) d.herb = w.herb.map(function (h) { return cp(find('herb', h.n)); });
     return d;
   };
@@ -110,7 +110,7 @@
     if (w.pengawas) t += ' · pengawas ' + w.pengawas;
     if (w.vendor) t += ' · ' + w.vendor + (w.sub ? ' / ' + w.sub : '') + (w.tenaga ? ' ' + w.tenaga + ' org' : '');
     if (w.unitTgk) t += ' · tangki ' + w.unitTgk + (w.driverTgk ? '/' + w.driverTgk : '');
-    if (w.apl && w.apl.length) t += ' · ' + w.apl.map(function (r) { return r.unit + (r.driver ? '/' + r.driver : ''); }).join(', ');
+    if (w.apl && w.apl.length) t += ' · ' + w.apl.map(function (r) { return r.unit + (r.impl ? ' + ' + r.impl : '') + (r.driver ? ' / ' + r.driver : ''); }).join(', ');
     if (w.herb && w.herb.length) t += ' · ' + w.herb.map(function (h) { return h.n + ' ' + h.dose + '/ha'; }).join(', ');
     if (w.cat) t += ' · "' + w.cat + '"';
     return t;
