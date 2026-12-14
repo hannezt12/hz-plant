@@ -61,9 +61,10 @@ jobs:
         run: |
           mkdir -p web/vendor
           cp node_modules/@capacitor/core/dist/capacitor.js web/vendor/capacitor-core.js
-          npm install jspdf jspdf-autotable leaflet pdfjs-dist@3.11.174 --no-save
+          npm install jspdf jspdf-autotable leaflet pdfjs-dist@3.11.174 pdf-lib@1.17.1 --no-save
           cp node_modules/jspdf/dist/jspdf.umd.min.js web/vendor/jspdf.umd.min.js
           cp node_modules/jspdf-autotable/dist/jspdf.plugin.autotable.min.js web/vendor/jspdf.plugin.autotable.min.js
+          cp node_modules/pdf-lib/dist/pdf-lib.min.js web/vendor/pdf-lib.min.js
           cp node_modules/leaflet/dist/leaflet.js web/vendor/leaflet.js
           cp node_modules/leaflet/dist/leaflet.css web/vendor/leaflet.css
           cp node_modules/pdfjs-dist/build/pdf.min.js web/vendor/pdf.min.js

@@ -95,7 +95,7 @@
     var t = e.target;
     if (t.getAttribute && t.getAttribute('data-m')) { var mv = t.value; if (t.getAttribute('data-m') === '1') { S.bulan = mv; if (S.bulan2 && S.bulan2 < mv) S.bulan2 = mv; } else { S.bulan2 = mv; if (!S.bulan) S.bulan = curM(); if (S.bulan > mv) S.bulan = mv; } if (e.type === 'change') { memo = {}; if (HP.blokmap) HP.blokmap.refresh(); ui(); } else { memo = {}; if (HP.blokmap) HP.blokmap.refresh(); } return; }
     var b = t.closest ? t.closest('button') : null; if (!b) return;
-    if (b.getAttribute('data-cetak')) { closePanel(); HP.cetak.open(); return; }
+    if (b.getAttribute('data-cetak')) { closePanel(); HP.cepat.open(); return; }
     if (b.getAttribute('data-per')) { perOpen = !perOpen; fill(); return; }
     if (b.getAttribute('data-st') != null) { var i = +b.getAttribute('data-st'), k = S.st.indexOf(i); if (k >= 0) S.st.splice(k, 1); else S.st.push(i); changed(); }
     else if (b.getAttribute('data-tg')) { var g = b.getAttribute('data-tg'); S[g] = !S[g]; changed(); }
@@ -122,6 +122,6 @@
   }
   HP.filt = {
     pass: pass, active: active, clear: function () { memo = {}; if (fb) ui(); }, init: mk, refreshUi: ui,
-    close: closePanel, isOpen: function () { return !!panel; }, state: function () { return S; }
+    period: function () { return plab(); }, close: closePanel, isOpen: function () { return !!panel; }, state: function () { return S; }
   };
 })();

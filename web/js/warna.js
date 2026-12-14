@@ -3,6 +3,7 @@
    survei Ulang (arsir + U), kunci tahap, border = warna bulan */
 (function () {
   'use strict';
+  function DU(k) { return window.HP && HP.dur ? HP.dur.get(k) : { sv0: 3, sv1: 10, wrn: 15, gap: 7 }[k]; }
   var HP = window.HP = window.HP || {}, STG = ['pre', 'spot', 'p1', 'p2', 'p3'], idx = {}, cache = {}, byName = {};
   function hexA(h, a) { var n = parseInt(h.slice(1), 16); return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')'; }
   function parse(t) { var a = String(t).split('-'); return new Date(+a[0], +a[1] - 1, +a[2]); }
@@ -48,7 +49,7 @@
     if (A.S >= 2 && A.done && !A.tanpa[A.S] && A.lastW) {
       var nonchem = A.S === 2 && A.lastW.cara === 'mekanis' && A.lastW.kim === false;
       var surveyed = sv.some(function (x) { return x.kat === STG[A.S] && x.tgl >= A.last[A.S]; });
-      if (!nonchem && !surveyed && A.days >= 3 && A.days <= 10) A.needSurvey = true;
+      if (!nonchem && !surveyed && A.days >= DU('sv0') && A.days <= DU('sv1')) A.needSurvey = true;
     }
     return A;
   }
@@ -62,7 +63,7 @@
       var pe = A.pend[A.S];
       if (pe) { o.ulang = true; o.fill = st[STG[A.S]]; o.alpha = 0.22; o.hatch = pe.cum > 0 ? 2 : 1; o.hcol = st[STG[A.S]]; o.letter = 'U'; }
       else if (!A.done) { o.fill = st[STG[A.S]]; o.alpha = 0.55; o.hatch = 2; o.hcol = st[STG[A.S]]; }
-      else if (A.tanpa[A.S] || A.days > 15) { if (A.S + 1 <= 4) { o.fill = st[STG[A.S + 1]]; o.alpha = 0.28; } }
+      else if (A.tanpa[A.S] || A.days > DU('wrn')) { if (A.S + 1 <= 4) { o.fill = st[STG[A.S + 1]]; o.alpha = 0.28; } }
       else { o.fill = st[STG[A.S]]; o.alpha = 0.7; }
       for (var k = 0; k < A.S; k++) if (A.pend[k]) { o.ulang = true; if (!o.hatch) { o.hatch = 1; o.hcol = st[STG[k]]; } if (!o.letter) o.letter = 'U'; }
     }
@@ -84,7 +85,7 @@
       if (!d) A.recs.forEach(function (x) { if (x.w.jenis === 'rcn' && x.w.kat === STG[j] && x.w.tgl > (d || '')) d = x.w.tgl; });
       if (d && d > ref) ref = d;
     }
-    if (!ref) return ''; var min = addDays(ref, 7); return tgl < min ? min : '';
+    if (!ref) return ''; var min = addDays(ref, DU('gap')); return tgl < min ? min : '';
   }
   function passed(name, k) { return reason(name, k) !== ''; }
   // tahap terkunci untuk sekumpulan blok: terkunci bila tidak boleh untuk SEMUA blok

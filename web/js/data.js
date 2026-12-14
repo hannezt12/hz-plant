@@ -94,7 +94,7 @@
 
   // ---------- log aktivitas: hanya bertambah; dihapus otomatis setelah 24 bulan (bulan ke-25) ----------
   D.prune = function () {
-    var lim = ymIdx(ymNow()) - 24, n = D.log.length;
+    var lim = ymIdx(ymNow()) - (HP.dur ? HP.dur.get('log') : 24), n = D.log.length;
     D.log = D.log.filter(function (e) { var d = new Date(e.t); return d.getFullYear() * 12 + d.getMonth() >= lim; });
     if (D.log.length !== n) D.saveLog();
   };

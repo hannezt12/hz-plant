@@ -261,7 +261,12 @@
   HP.refreshLost = refreshLost;
 
   // ---------- drawer ----------
-  function drawer(on) { if (on) { if (HP.filt) HP.filt.close(); if (!$('sheet').hidden) closeSheet(); } $('drawer').hidden = !on; $('scrim').hidden = !on; }
+  function badges() {
+    var n = 0; S.blocks.forEach(function (b) { var st = HP.warna.get(b); if (st && st.need) n++; }); var c = HP.halaman ? HP.halaman.count() : 0;
+    function bd(id, v) { var e = $(id); if (!e) return; e.hidden = !v; e.textContent = v > 99 ? '99+' : v; }
+    bd('bdSrv', n); bd('bdCek', c); bd('bdDat', c);
+  }
+  function drawer(on) { if (on) { badges(); if (HP.filt) HP.filt.close(); if (!$('sheet').hidden) closeSheet(); } $('drawer').hidden = !on; $('scrim').hidden = !on; }
   var lastBack = 0, addMode = false;
   window.hzBack = function () {
     if (HP.input.pkOpen()) { HP.input.pkClose(); return true; }
@@ -273,6 +278,7 @@
     if (HP.survei.isOpen()) { if (HP.survei.picking()) document.getElementById('pkOk').click(); else HP.survei.close(); return true; }
     if (HP.status.isOpen()) { if (HP.status.picking()) document.getElementById('pkOk').click(); else HP.status.close(); return true; }
     if (HP.input.isOpen()) { if (HP.input.picking()) document.getElementById('pkOk').click(); else HP.input.close(); return true; }
+    if (HP.cepat.isOpen()) { HP.cepat.close(); return true; }
     if (HP.cetak.isOpen()) { HP.cetak.close(); return true; }
     if (HP.kalender.isOpen()) { HP.kalender.close(); return true; }
     if (!$('sr').hidden) { $('sr').hidden = true; return true; }
@@ -305,13 +311,13 @@
       lab(); document.addEventListener('visibilitychange', lab); setInterval(lab, 60000);
       $('bDate').onclick = function () { HP.kalender.open(); }; })();
     function acc(btn, box, arr) { $(btn).onclick = function () { var o = $(box).hidden; $(box).hidden = !o; $(arr).innerHTML = HP.ic(o ? 'expand' : 'chev'); }; }
-    acc('mLst', 'lstBox', 'mLstA'); acc('mTpl', 'tplBox', 'mTplA');
+    acc('mLst', 'lstBox', 'mLstA'); acc('mTpl', 'tplBox', 'mTplA'); acc('gSet', 'boxSet', 'gSetA'); acc('gDat', 'boxDat', 'gDatA');
+    HP.dur.bind($('durBox')); $('mDur').onclick = function () { var o = $('durBox').hidden; $('durBox').hidden = !o; $('mDurA').innerHTML = HP.ic(o ? 'expand' : 'chev'); if (o) HP.dur.bind($('durBox')); };
     HP.tag($('drawer').querySelector('h1'), 'MNU', 'Menu'); HP.tag($('busyT'), 'PRG', 'Proses'); HP.tag($('bgT'), 'PRG.LAT', 'Proses latar');
     $('mPdf').onclick = function () { var o = $('acc').hidden; $('acc').hidden = !o; $('mPdfA').innerHTML = HP.ic(o ? 'expand' : 'chev'); if (o) accInfo(); };
     $('aPasang').onclick = function () { drawer(false); HP.choosePdf().then(function (f) { if (f) HP.impor.pdf(f); }); };
     $('aLuas').onclick = function () { drawer(false); HP.blokpdf.luas(); };
     $('aBlok').onclick = function () { drawer(false); HP.blokpdf.start(); };
-    $('aHapus').onclick = function () { if (!HP.pdf.has()) { toast('Belum ada peta PDF'); return; } if (!confirm('Hapus peta PDF dari ponsel? Blok tidak ikut terhapus.')) return; Promise.all([HP.pdf.remove(), HP.pdfsrc.clear()]).then(function () { drawAll(false); accInfo(); toast('Peta PDF dihapus'); }); };
     $('bgX').onclick = function () { HP.impor.cancel(); };
     $('bSearch').onclick = function () { var s = $('sr'); s.hidden = !s.hidden; if (!s.hidden) { $('srI').value = ''; $('srL').innerHTML = ''; setTimeout(function () { $('srI').focus(); }, 50); } };
     $('srI').oninput = function () {
@@ -320,12 +326,6 @@
       r.sort(function (x, y) { return x.k - y.k || nat(x.b, y.b); });
       $('srL').innerHTML = r.slice(0, 5).map(function (x, i) { return '<button data-i="' + i + '"><span>' + esc(x.b.name) + '</span><span>' + fmtHa(x.b) + ' ha</span></button>'; }).join('');
       $('srL').onclick = function (e) { var t = e.target.closest ? e.target.closest('button') : null; if (!t) return; var x = r[+t.getAttribute('data-i')]; if (!x) return; $('sr').hidden = true; HP.blokmap.flash(x.b); };
-    };
-    $('mClr').onclick = function () {
-      if (!confirm('Hapus semua blok, peta, catatan pekerjaan dan status tanaman? Log aktivitas tetap disimpan.')) return;
-      var D = HP.D; D.logAdd('Hapus semua data', S.blocks.length + ' blok, ' + D.works.length + ' catatan pekerjaan, ' + D.stat.length + ' status tanaman dihapus', []);
-      S = { blocks: [], master: null }; D.works = []; D.stat = [];
-      Promise.all([kdel('blocks'), D.saveWorks(), D.saveStat(), HP.pdf.remove(), HP.pdfsrc.clear()]).then(function () { drawer(false); drawAll(false); HP.redraw(); refreshLost(); toast('Data dihapus'); });
     };
     var me;
     $('bLoc').onclick = function () {

@@ -171,12 +171,12 @@
     if (g('data-save')) save();
   }
   function pick() {
-    if (HP.closeSheet) HP.closeSheet(); picking = true; root.style.display = 'none';
+    if (HP.closeSheet) HP.closeSheet(); picking = true; root.style.display = 'none'; if (HP.kalender) HP.kalender.hide(true);
     var bar = document.createElement('div'); bar.id = 'pickBar'; bar.innerHTML = HP.ttl('b', 'Pilih blok di peta', 'INP.PLH', 'Input › Pilih blok di peta') + '<span id="pkN"></span><button class="btn" id="pkOk">Selesai</button>'; document.body.appendChild(bar);
     function upd() { document.getElementById('pkN').textContent = F.blok.length + ' blok'; }
     upd();
     HP.pick = function (b) { if (!addBlok(b)) { var i = F.blok.findIndex(function (x) { return x.name === b.name; }); F.blok.splice(i, 1); } marks(); upd(); HP.toast(b.name + ' · ' + D.fmt(b.ha) + ' ha · total ' + D.fmt(totalHa()) + ' ha', 1600); };
-    document.getElementById('pkOk').onclick = function () { HP.pick = null; picking = false; bar.remove(); root.style.display = ''; render(); };
+    document.getElementById('pkOk').onclick = function () { HP.pick = null; picking = false; bar.remove(); root.style.display = ''; if (HP.kalender) HP.kalender.hide(false); render(); };
   }
   function save() {
     if (!F.tgl) { HP.toast('Isi tanggal'); return; }
@@ -203,7 +203,7 @@
     if (!editing || !F.blok.length || !confirm('Hapus catatan ' + (F.blok.length > 1 ? F.blok.length + ' blok ini' : 'blok ' + F.blok[0].name) + '?')) return;
     D.delWorkBlocks(editing.id, F.blok.map(function (b) { return b.name; })).then(function () { HP.toast('Catatan dihapus'); close(); if (HP.afterWork) HP.afterWork(); });
   }
-  function close() { setTimeout(function () { if (HP.kalender) HP.kalender.refresh(); }, 0); pkClose(); editing = null; if (HP.pick) HP.pick = null; var b = document.getElementById('pickBar'); if (b) b.remove(); HP.blokmap.mark([]); if (root) root.remove(); root = null; }
+  function close() { if (HP.kalender) HP.kalender.hide(false); setTimeout(function () { if (HP.kalender) HP.kalender.refresh(); }, 0); pkClose(); editing = null; if (HP.pick) HP.pick = null; var b = document.getElementById('pickBar'); if (b) b.remove(); HP.blokmap.mark([]); if (root) root.remove(); root = null; }
   HP.input = {
     open: function (jenis, tgl, blok) {
       if (root) close(); editing = null;

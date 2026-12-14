@@ -188,7 +188,7 @@
   // ---------- impor ----------
   function importPdf(file, onProg, opt) {
     opt = opt || {};
-    var prog = onProg || function () {}, thr = opt.replace ? 0.95 : 1, gen = opt.gen || ('g' + Date.now().toString(36)), old = cur, committed = false;
+    var prog = onProg || function () {}, thr = opt.replace ? 0.90 : 1, gen = opt.gen || ('g' + Date.now().toString(36)), old = cur, committed = false;
     return file.arrayBuffer().then(function (buf) {
       return readGeo(buf).then(function (geos) {
         if (!geos.length) throw new Error('PDF ini tidak memuat koordinat (bukan GeoPDF). Ekspor dari ArcGIS dengan opsi "Sertakan informasi geospasial".');
@@ -385,7 +385,26 @@
     return L.latLngBounds(pts);
   }
 
+  // kotak peta pada halaman PDF (koordinat halaman), sama dengan yang dipakai saat impor; untuk cetak vektor
+  function geoBox(file) {
+    return file.arrayBuffer().then(function (buf) {
+      return readGeo(buf.slice(0)).then(function (geos) {
+        if (!geos.length) throw new Error('PDF tidak memuat koordinat');
+        geos.sort(function (a, b) { return Math.abs((b.bbox[2] - b.bbox[0]) * (b.bbox[3] - b.bbox[1])) - Math.abs((a.bbox[2] - a.bbox[0]) * (a.bbox[3] - a.bbox[1])); });
+        return loadLib().then(function (lib) {
+          return lib.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise.then(function (doc) {
+            return doc.getPage(1).then(function (page) {
+              var g = geos[0], pv = page.view, bx0 = Math.min(g.bbox[0], g.bbox[2]), bx1 = Math.max(g.bbox[0], g.bbox[2]), by0 = Math.min(g.bbox[1], g.bbox[3]), by1 = Math.max(g.bbox[1], g.bbox[3]);
+              bx0 = Math.max(bx0, pv[0]); by0 = Math.max(by0, pv[1]); bx1 = Math.min(bx1, pv[2]); by1 = Math.min(by1, pv[3]);
+              return { bbox: [bx0, by0, bx1, by1], buf: buf };
+            });
+          });
+        });
+      });
+    });
+  }
   HP.pdf = {
+    geoBox: geoBox,
     ready: get('meta').then(function (m) { cur = m; return m; }).catch(function () { cur = null; return null; }),
     has: function () { return !!cur; },
     info: function () { return cur; },

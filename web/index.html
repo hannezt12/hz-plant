@@ -27,32 +27,38 @@
 <aside id="drawer" hidden>
   <h1>HZ Plant</h1>
   <div class="dsc">
-  <button class="m" id="mSts"><span>Status tanaman</span><span data-ic="chev"></span></button>
-  <button class="m" id="mKal"><span>Kalender</span><span data-ic="chev"></span></button>
-  <button class="m" id="mKop"><span>Kop cetakan</span><span data-ic="chev"></span></button>
-  <button class="m" id="mCtk"><span>Cetak peta</span><span data-ic="chev"></span></button>
-  <button class="m" id="mSrv"><span>Survei</span><span data-ic="chev"></span></button>
-  <button class="m" id="mCek"><span>Cek blok</span><span data-ic="chev"></span></button>
-  <button class="m" id="mLog"><span>Log aktivitas</span><span data-ic="chev"></span></button>
-  <button class="m" id="mLst"><span>Daftar pilihan</span><span id="mLstA" data-ic="chev"></span></button>
-  <div id="lstBox" hidden></div>
-  <button class="m" id="mTpl"><span>Tampilan peta</span><span id="mTplA" data-ic="chev"></span></button>
-  <div id="tplBox" hidden></div>
-  <button class="m" id="mPdf"><span>Peta PDF</span><span id="mPdfA" data-ic="chev"></span></button>
-  <div id="acc" hidden>
-    <button class="m sub" id="aPasang"><span>Pasang atau ganti PDF</span></button>
-    <button class="m sub" id="aBlok"><span>Buat blok dari PDF</span></button>
-    <button class="m sub" id="aLuas"><span>Ambil luas dari PDF</span></button>
-    <div class="note" id="aInfo"></div>
-    <button class="m sub red" id="aHapus"><span>Hapus peta PDF</span></button>
+  <div class="dg">Pekerjaan</div>
+  <button class="m" id="mKal"><span><i data-ic="cal"></i>Kalender</span><span data-ic="chev"></span></button>
+  <button class="m" id="mSrv"><span><i data-ic="check"></i>Survei</span><span><b class="bd" id="bdSrv" hidden></b><em data-ic="chev"></em></span></button>
+  <button class="m" id="mSts"><span><i data-ic="eco"></i>Status tanaman</span><span data-ic="chev"></span></button>
+  <button class="m" id="mCtk"><span><i data-ic="print"></i>Cetak peta</span><span data-ic="chev"></span></button>
+  <button class="m ag" id="gSet"><span><i data-ic="tune"></i>Pengaturan</span><span id="gSetA" data-ic="chev"></span></button>
+  <div id="boxSet" class="gb" hidden>
+    <button class="m sub" id="mLst"><span>Daftar pilihan</span><span id="mLstA" data-ic="chev"></span></button>
+    <div id="lstBox" hidden></div>
+    <button class="m sub" id="mTpl"><span>Tampilan peta</span><span id="mTplA" data-ic="chev"></span></button>
+    <div id="tplBox" hidden></div>
+    <button class="m sub" id="mKop"><span>Kop cetakan</span><span data-ic="chev"></span></button>
+    <button class="m sub" id="mDur"><span>Durasi (sementara)</span><span id="mDurA" data-ic="chev"></span></button>
+    <div id="durBox" hidden></div>
   </div>
-  <h2>Data</h2>
-  <button class="m" id="mAdd"><span>Tambah blok (GeoJSON)</span><span data-ic="chev"></span></button>
-  <button class="m" id="mImp"><span>Import blok (hztrip)</span><span data-ic="chev"></span></button>
-  <div id="info" class="note"></div>
-  <button class="m" id="mClr"><span>Hapus semua data</span><span data-ic="chev"></span></button>
+  <button class="m ag" id="gDat"><span><i data-ic="layers"></i>Data blok</span><span><b class="bd" id="bdDat" hidden></b><em id="gDatA" data-ic="chev"></em></span></button>
+  <div id="boxDat" class="gb" hidden>
+    <button class="m sub" id="mPdf"><span>Peta PDF</span><span id="mPdfA" data-ic="chev"></span></button>
+    <div id="acc" hidden>
+      <button class="m sub" id="aPasang"><span>Pasang peta PDF</span></button>
+      <button class="m sub" id="aBlok"><span>Buat blok dari PDF</span></button>
+      <button class="m sub" id="aLuas"><span>Ambil luas dari PDF</span></button>
+      <div class="note" id="aInfo"></div>
+    </div>
+    <button class="m sub" id="mImp"><span>Import blok (hztrip)</span><span data-ic="chev"></span></button>
+    <button class="m sub" id="mAdd"><span>Tambah blok (GeoJSON)</span><span data-ic="chev"></span></button>
+    <button class="m sub" id="mCek"><span>Cek blok</span><span><b class="bd" id="bdCek" hidden></b><em data-ic="chev"></em></span></button>
+    <button class="m sub" id="mLog"><span>Log aktivitas</span><span data-ic="chev"></span></button>
+    <div id="info" class="note"></div>
   </div>
-    <div class="note ctr">Versi 0.9.8</div>
+  </div>
+    <div class="note ctr">Versi 0.9.9</div>
   <div class="note ctr">app by : Yohanes div2</div>
 </aside>
 <div id="sheet" hidden></div>
@@ -71,6 +77,7 @@
 <script src="js/impor.js"></script>
 <script src="js/data.js"></script>
 <script src="js/menu.js"></script>
+<script src="js/durasi.js"></script>
 <script src="js/warna.js"></script>
 <script src="js/input.js"></script>
 <script src="js/status.js"></script>
@@ -78,6 +85,7 @@
 <script src="js/kolase.js"></script>
 <script src="js/kalender.js"></script>
 <script src="js/cetak.js"></script>
+<script src="js/cepat.js"></script>
 <script src="js/filter.js"></script>
 <script src="js/halaman.js"></script>
 <script src="js/app.js"></script>
