@@ -71,7 +71,7 @@
   function stats() {
     var names = {}; D.orphans(HP.blocks().map(function (b) { return b.name; })).forEach(function (x) { names[x.b.name] = 1; });
     var d = dups(), c = D.cek || {};
-    return { dups: d, orphans: Object.keys(names).length, rej: (c.rejected || []).length, pdfOnly: (c.pdfOnly || []).length, noArea: HP.blocks().filter(function (b) { return b.hs !== 'pdf'; }).length, total: d.length + Object.keys(names).length + ((c.bentrok || []).length ? 1 : 0) + (c.rejected || []).length + (c.pdfOnly || []).length };
+    return { dups: d, orphans: Object.keys(names).length, rej: (c.rejected || []).length, pdfOnly: (c.pdfOnly || []).length, noArea: HP.blocks().filter(function (b) { return b.hs !== 'pdf' && b.hs !== 'hzt'; }).length, total: d.length + Object.keys(names).length + ((c.bentrok || []).length ? 1 : 0) + (c.rejected || []).length + (c.pdfOnly || []).length };
   }
   function openCek() {
     var pb = shell('Cek blok', 'CEK', 'Menu \u203A Cek blok'), st = stats(), c = D.cek || {}, h = '<div class="muted">Hanya untuk dilihat. Perbaikan nama dan bentuk blok dilakukan di HZ Trip, lalu impor ulang.</div>';
@@ -93,7 +93,7 @@
     });
     h += '<div class="gh">Ada di PDF, tidak ada di data (' + st.pdfOnly + ')</div>' + (st.pdfOnly ? '<div class="ck">' + esc(c.pdfOnly.join(', ')) + '</div>' : '<div class="muted">Tidak ada, atau belum dicek. Jalankan Menu \u203A Peta PDF \u203A Ambil luas dari PDF.</div>');
     h += '<div class="gh">Ditolak saat impor terakhir (' + st.rej + ')</div>' + (st.rej ? c.rejected.map(function (r) { return '<div class="hi lo"><span>' + esc(r.name) + ' \u00B7 ' + esc(r.why) + '</span></div>'; }).join('') : '<div class="muted">Tidak ada.</div>');
-    var na = HP.blocks().filter(function (b) { return b.hs !== 'pdf'; });
+    var na = HP.blocks().filter(function (b) { return b.hs !== 'pdf' && b.hs !== 'hzt'; });
     h += '<div class="gh">Tanpa luas dari PDF (' + na.length + ')</div>' + (na.length ? '<div class="ck">' + esc(na.slice(0, 60).map(function (b) { return b.name; }).join(', ')) + (na.length > 60 ? ', \u2026' : '') + '</div>' : '<div class="muted">Semua blok memakai luas PDF.</div>');
     pb.innerHTML = h;
     pb.onclick = function (e) {

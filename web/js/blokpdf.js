@@ -153,7 +153,7 @@
       var h = '<p>Cocok: <b>' + hit.length + '</b> blok. Tidak ditemukan di PDF: <b>' + miss.length + '</b> blok (memakai luas hitungan, ditandai ~).</p>' + (big.length ? '<p>Selisih besar dari hitungan bentuk (' + big.length + '): ' + esc(big.slice(0, 8).join('; ')) + (big.length > 8 ? '; \u2026' : '') + '</p>' : '') + (miss.length ? '<p class="muted">Contoh tidak ditemukan: ' + esc(miss.slice(0, 8).join(', ')) + (miss.length > 8 ? ', \u2026' : '') + '</p>' : '');
       return HP.dlg('Luas dari PDF', 'PDF.LUS', 'Menu \u203A Peta PDF \u203A Ambil luas dari PDF', h, [{ t: 'Pakai luas PDF', v: 'ok', c: 'pri' }, { t: 'Batal', v: 'no' }]).then(function (v) {
         if (v !== 'ok') return false;
-        hit.forEach(function (x) { x[0].ha = x[1]; x[0].hs = 'pdf'; });
+        hit.forEach(function (x) { if (x[0].hs === 'hzt') return; x[0].ha = x[1]; x[0].hs = 'pdf'; });
         var bk = {}; bl.forEach(function (b) { bk[nkey(b.name)] = 1; }); HP.D.cek.pdfOnly = Object.keys(areas).filter(function (n) { return !bk[nkey(n)]; }); HP.D.saveCek();
         return HP.blok.save().then(function () { HP.D.logAdd('Luas dari PDF', hit.length + ' blok diperbarui, ' + miss.length + ' tidak ditemukan', []); HP.toast(hit.length + ' blok memakai luas PDF'); if (HP.afterWork) HP.afterWork(); return true; });
       });
@@ -437,7 +437,7 @@
         return HP.blok.importObj({
           hzblok: 1, app: 'HZ Plant', master: { name: pdfName.replace(/\.pdf$/i, '') },
           blocks: use.map(function (x) { return { name: x.n, pts: x.pts, ha: areaMap[x.n] }; })
-        }, { noLost: true });
+        }, { noLost: true, byName: true });
       });
     }).catch(function (e) {
       HP.busy(false);
