@@ -295,3 +295,5 @@ body.sat #fi.h{display:flex!important}body.sat #fi.h #fiB{display:none}
 .cpt{display:flex;align-items:center;gap:14px;padding:6px 14px}.cpt .ck{display:flex;align-items:center;gap:8px;font-size:15px}.cpt .ck input{width:22px;height:22px}.cpz{margin-left:auto;display:flex;gap:8px}.cpz .btn{width:52px;height:44px;padding:0;font-size:22px}
 .cpf{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:8px 14px 14px}
 .cep{align-items:stretch}
+
+.cpi{flex:1;height:42px;border:1px solid #D1D5DB;border-radius:8px;padding:0 10px;font-size:15px;min-width:0}

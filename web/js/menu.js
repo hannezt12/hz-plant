@@ -74,6 +74,7 @@
       var vals = ed >= 0 ? (typeof arr[ed] === 'string' ? { _: arr[ed] } : JSON.parse(JSON.stringify(arr[ed]))) : {};
       if (k === 'herb' && !vals.sat) vals.sat = 'liter';
       if (k === 'vendor' && !Array.isArray(vals.sub)) vals.sub = [];
+      if (k === 'vendor' && vals.tipe !== 'harian') vals.tipe = 'vendor';
       cmp = document.createElement('div'); cmp.id = 'cmp'; document.body.appendChild(cmp);
       function keep() {
         flds.forEach(function (f) { var q = cmp.querySelector('[data-fk="' + f.k + '"]'); if (q) vals[f.k] = q.value.trim(); });
@@ -85,6 +86,7 @@
           h += '<label>' + esc(f.t) + (i === 0 ? ' *' : '') + '<input data-fk="' + f.k + '" placeholder="' + esc(f.t) + '" autocomplete="off" value="' + esc(vals[f.k] || '') + '"' + (/^(no|nip|kode|aset)$/.test(f.k) ? ' autocapitalize="characters"' : '') + '></label>';
         });
         if (k === 'herb') h += '<label>Satuan<div class="seg"><button data-sv="liter" class="' + (vals.sat === 'liter' ? 'on' : '') + '">liter</button><button data-sv="kg" class="' + (vals.sat === 'kg' ? 'on' : '') + '">kg</button></div></label>';
+        if (k === 'vendor') h += '<label>Jenis pekerja<div class="seg"><button data-tv="vendor" class="' + (vals.tipe !== 'harian' ? 'on' : '') + '">Vendor</button><button data-tv="harian" class="' + (vals.tipe === 'harian' ? 'on' : '') + '">Harian</button></div></label>';
         if (k === 'vendor') {
           h += '<div class="hh"><span>Sub vendor (opsional)</span><button class="ab" data-sa="1" aria-label="Tambah sub vendor">' + HP.ic('add') + '</button></div>';
           vals.sub.forEach(function (x, i) { h += '<div class="g3s"><input data-sn="' + i + '" placeholder="Nama sub vendor" autocomplete="off" value="' + esc(x.nama || '') + '"><input data-sp="' + i + '" placeholder="NIP / ID" autocomplete="off" value="' + esc(x.nip || '') + '"><button class="x" data-sx="' + i + '" aria-label="Hapus">' + HP.ic('close') + '</button></div>'; });
@@ -97,7 +99,7 @@
       }
       function finish() {
         keep();
-        var it; if (F) { it = {}; F.forEach(function (f) { it[f[0]] = (vals[f[0]] || '').trim(); }); if (k === 'herb') it.sat = vals.sat || 'liter'; if (k === 'vendor') it.sub = vals.sub.filter(function (x) { return x.nama; }); } else it = (vals._ || '').trim();
+        var it; if (F) { it = {}; F.forEach(function (f) { it[f[0]] = (vals[f[0]] || '').trim(); }); if (k === 'herb') it.sat = vals.sat || 'liter'; if (k === 'vendor') { it.sub = vals.sub.filter(function (x) { return x.nama; }); it.tipe = vals.tipe === 'harian' ? 'harian' : 'vendor'; } } else it = (vals._ || '').trim();
         var key = D.nk(D.keyOf(k, it));
         if (!key) { HP.toast((F ? F[0][1] : 'Nama') + ' wajib diisi', 2000); return; }
         if (arr.some(function (x, i) { return i !== ed && D.nk(D.keyOf(k, x)) === key; })) { HP.toast(D.keyOf(k, it) + ' sudah ada di daftar ini', 2200); return; }
@@ -115,6 +117,7 @@
         var b = e.target.closest && e.target.closest('button');
         if (e.target === cmp) { cmpClose(); return; }
         if (!b) return;
+        if (b.getAttribute('data-tv')) { keep(); vals.tipe = b.getAttribute('data-tv'); cd(); return; }
         if (b.getAttribute('data-sv')) { keep(); vals.sat = b.getAttribute('data-sv'); cd(); return; }
         if (b.getAttribute('data-sa')) { keep(); vals.sub.push({ nama: '', nip: '' }); cd(true); return; }
         if (b.getAttribute('data-sx') != null) { keep(); vals.sub.splice(+b.getAttribute('data-sx'), 1); cd(); return; }

@@ -20,6 +20,7 @@
   D.hint = function (k, it) {
     if (typeof it === 'string') return '';
     if (k === 'herb') return [it.item, it.kode, it.sat].filter(Boolean).join(' \u00B7 ');
+    if (k === 'vendor') return [it.nip ? 'NIP ' + it.nip : '', it.tipe === 'harian' ? 'Harian' : 'Vendor'].filter(Boolean).join(' \u00B7 ');
     if (KEY[k] === 'nama') return it.nip ? 'NIP ' + it.nip : '';
     return [it.nama, it.ket, it.aset ? 'Aset ' + it.aset : ''].filter(Boolean).join(' \u00B7 ');
   };

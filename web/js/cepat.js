@@ -235,11 +235,12 @@
     root = document.createElement('div'); root.className = 'cfm cep'; document.body.appendChild(root);
     root.innerHTML = '<div class="cpw"><div class="cph"><h3>Atur tata letak</h3><select data-paper="1"><option value="bebas">Bebas</option><option>A3</option><option>A2</option><option>A1</option><option>A0</option></select></div>' +
       '<div class="cps"><canvas></canvas></div><div class="cpn">Tap kotak untuk memilih</div>' +
+      '<div class="cpt"><input class="cpi" data-fn="1" placeholder="Nama file (boleh diubah): Peta filter" autocomplete="off"></div>' +
       '<div class="cpt"><label class="ck"><input type="checkbox" data-on="leg"> <span>Legenda</span></label><label class="ck"><input type="checkbox" data-on="jdl"> <span>Judul</span></label><span class="cpz"><button class="btn sec" data-z="0.88">−</button><button class="btn sec" data-z="1.14">+</button></span></div>' +
       '<div class="cpf"><button class="btn sec" data-x="1">Batal</button><button class="btn" data-go="1">Cetak PDF</button></div></div>';
     root.querySelector('[data-paper]').value = T.paper;
     var cv = root.querySelector('canvas'); cv.addEventListener('pointerdown', onDown); cv.addEventListener('pointermove', onMove); cv.addEventListener('pointerup', onUp); cv.addEventListener('pointercancel', onUp);
-    root.addEventListener('change', function (e) { var t = e.target; if (t.getAttribute('data-on')) { T[t.getAttribute('data-on')].on = t.checked; if (t.checked) { var k = t.getAttribute('data-on'); if (overlaps(T[k].px, T[k].py, size(k).w, size(k).h)) autoPlace(k); } paint(); } if (t.getAttribute('data-paper')) T.paper = t.value; });
+    root.addEventListener('change', function (e) { var t = e.target; if (t.getAttribute('data-on')) { T[t.getAttribute('data-on')].on = t.checked; if (t.checked) { var k = t.getAttribute('data-on'); if (overlaps(T[k].px, T[k].py, size(k).w, size(k).h)) autoPlace(k); } paint(); } if (t.getAttribute('data-paper')) T.paper = t.value; if (t.getAttribute('data-fn')) T.fn = t.value; });
     root.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('button'); if (!b) return;
       if (b.getAttribute('data-z')) { resize(+b.getAttribute('data-z')); return; }
@@ -252,7 +253,7 @@
     save(); HP.toast('Membuat PDF vektor…', 2500);
     setTimeout(function () {
       make().then(function (bytes) {
-        var d = new Date(), nm = 'Peta filter ' + d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + '.pdf';
+        var d = new Date(), fn = String(T.fn || '').replace(/[^A-Za-z0-9 ._-]/g, '').replace(/\s+/g, ' ').trim() || 'Peta filter', nm = 'hzplant ' + fn + ' ' + p2(d.getDate()) + p2(d.getMonth() + 1) + p2(d.getFullYear() % 100) + '.pdf';
         return HP.kolase.util.deliver([{ name: nm, blob: new Blob([bytes], { type: 'application/pdf' }), mime: 'application/pdf' }], 'Peta filter').then(function () { D.logAdd('Cetak cepat', nm + ' · ' + X.nb + ' blok', []); });
       }).catch(function (e) { if (e && /cancel/i.test(String(e.message || e))) return; HP.toast('Gagal mencetak: ' + (e && e.message || e), 3500); });
     }, 60);
@@ -266,7 +267,7 @@
         return Lib.PDFDocument.create().then(function (tmp) { return tmp.embedFont(Lib.StandardFonts.Helvetica).then(function (r) { return tmp.embedFont(Lib.StandardFonts.HelveticaBold).then(function (b) { return { r: r, b: b }; }); }); });
       }).then(function (fonts) { return prepare().then(function (x) { x.fonts = fonts; return x; }); }).then(function (x) {
         X = x; var sv = lsGet('hz.tata', {}), a = sv.leg || {}, b = sv.jdl || {};
-        T = { leg: { on: a.on !== false, s: a.s || 1, px: a.fx != null ? a.fx * X.W : null, py: a.fy != null ? a.fy * X.H : null }, jdl: { on: b.on !== false, s: b.s || 1, px: b.fx != null ? b.fx * X.W : null, py: b.fy != null ? b.fy * X.H : null }, paper: sv.paper || 'bebas', sel: null };
+        T = { leg: { on: a.on !== false, s: a.s || 1, px: a.fx != null ? a.fx * X.W : null, py: a.fy != null ? a.fy * X.H : null }, jdl: { on: b.on !== false, s: b.s || 1, px: b.fx != null ? b.fx * X.W : null, py: b.fy != null ? b.fy * X.H : null }, paper: sv.paper || 'bebas', sel: null, fn: '' };
         ui();
       }).catch(function (e) { HP.toast(e && e.message || String(e), 3500); });
     },

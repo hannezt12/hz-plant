@@ -6,7 +6,7 @@
   function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function fresh(jenis, old) {
     var o = old || {};
-    return { jenis: jenis, tgl: o.tgl || today(), kat: o.kat || 'pre', cara: o.cara || 'manual', kim: o.kim !== false, pengawas: o.pengawas || '', vendor: o.vendor || '', sub: o.sub || '', tipe: o.tipe || 'vendor', tenaga: o.tenaga || '', unitTgk: o.unitTgk || '', driverTgk: o.driverTgk || '', impl: o.impl || '', apl: o.apl || [{ unit: '', impl: '', driver: '' }], herb: o.herb || [{ n: '', dose: '' }], blok: o.blok || [], cat: o.cat || '' };
+    return { jenis: jenis, tgl: o.tgl || today(), kat: o.kat || 'pre', cara: o.cara || 'manual', kim: o.kim !== false, pengawas: o.pengawas || '', vendor: o.vendor || '', sub: o.sub || '', tipe: o.tipe || '', v0: o.vendor || '', tenaga: o.tenaga || '', unitTgk: o.unitTgk || '', driverTgk: o.driverTgk || '', impl: o.impl || '', apl: o.apl || [{ unit: '', impl: '', driver: '' }], herb: o.herb || [{ n: '', dose: '' }], blok: o.blok || [], cat: o.cat || '' };
   }
   // kolom ketik-saran: ketik nama / NIP / no unit, saran muncul (lihat ta())
   function sel(f, key, val, i, k) {
@@ -18,6 +18,7 @@
   function herbSel(r, i) {
     return '<span class="tw"><input class="tai" data-a="herb" data-i="' + i + '" data-k="n" data-l="herb" value="' + esc(r.n) + '" placeholder="Pilih" readonly autocomplete="off"></span>';
   }
+  function tipeOf(v) { var l = D.lists.vendor || []; for (var i = 0; i < l.length; i++) if (l[i].nama === v) return l[i].tipe === 'harian' ? 'harian' : 'vendor'; return 'vendor'; }
   function subOf(v) { var l = D.lists.vendor || []; for (var i = 0; i < l.length; i++) if (l[i].nama === v) return l[i].sub || []; return []; }
   function satOf(n) { var l = D.lists.herb || []; for (var i = 0; i < l.length; i++) if (l[i].n === n) return l[i].sat; return 'liter'; }
 
@@ -40,7 +41,7 @@
     h += '<div class="g2">' + lab('Tanggal', '<input type="date" data-f="tgl"' + (rc && !editing ? ' min="' + today() + '"' : '') + ' value="' + esc(F.tgl) + '">') + lab('Kategori', '<select data-f="kat"' + (F.blok.length ? '' : ' disabled') + '>' + D.KAT.map(function (k, qi) { return '<option value="' + k[0] + '"' + (F.kat === k[0] ? ' selected' : '') + (lk[qi] ? ' disabled' : '') + '>' + k[1] + '</option>'; }).join('') + '</select>') + '</div>';
     var cn = c === 'manual' ? 'Manual' : c === 'mekanis' ? 'Mekanis' : 'Tanpa';
     h += '<div class="g2"><label>Cara<button class="btn cy" data-cy="cara">' + cn + HP.ic('sync', 20) + '</button></label>' + (c === 'mekanis' ? '<label>Jenis<button class="btn cy" data-cy="kim">' + (kim ? 'Chemical' : 'Non-chemical') + HP.ic('sync', 20) + '</button></label>' : '<span></span>') + '</div>';
-    if (!rc && c === 'manual') h += '<div class="g3t">' + lab('Pengawas', sel('pengawas', 'pengawas', F.pengawas)) + lab('Mandor / Vendor', sel('vendor', 'vendor', F.vendor)) + lab('Tenaga', '<input type="number" inputmode="numeric" max="999" data-f="tenaga" value="' + esc(F.tenaga) + '">') + '</div><div class="seg"><button data-tp="vendor" class="' + (F.tipe !== 'harian' ? 'on' : '') + '">Vendor</button><button data-tp="harian" class="' + (F.tipe === 'harian' ? 'on' : '') + '">Harian</button></div>';
+    if (!rc && c === 'manual') h += '<div class="g3t">' + lab('Pengawas', sel('pengawas', 'pengawas', F.pengawas)) + lab('Mandor / Vendor', sel('vendor', 'vendor', F.vendor)) + lab('Tenaga', '<input type="number" inputmode="numeric" max="999" data-f="tenaga" value="' + esc(F.tenaga) + '">') + '</div>';
     if (!rc && c === 'manual' && F.vendor && subOf(F.vendor).length) h += '<div class="g2">' + lab('Sub vendor', sel('sub', 'sub', F.sub)) + '<span></span></div>';
     if (!rc && c === 'mekanis') h += lab('Pengawas', sel('pengawas', 'pengawas', F.pengawas));
     if (rc && c === 'mekanis') h += lab('Implemen', sel('impl', kim ? 'implKim' : 'implNon', F.impl));
@@ -155,8 +156,7 @@
     var tt = e.target.closest ? e.target.closest('.tai') : null; if (tt) { tt.blur(); pkOpen(tt); return; }
     var t = e.target.closest ? e.target.closest('button') : null; if (!t) { if (e.target === root) close(); return; }
     var g = function (n) { return t.getAttribute(n); };
-    if (g('data-tp')) { F.tipe = g('data-tp'); render(); return; }
-    if (g('data-j')) { F = fresh(g('data-j'), F); if (F.jenis === 'rcn' && !editing && F.tgl < today()) F.tgl = today(); render(); return; }
+        if (g('data-j')) { F = fresh(g('data-j'), F); if (F.jenis === 'rcn' && !editing && F.tgl < today()) F.tgl = today(); render(); return; }
     if (g('data-cy') === 'cara') { F.cara = F.cara === 'manual' ? 'mekanis' : F.cara === 'mekanis' ? 'tanpa' : 'manual'; render(); return; }
     if (g('data-cy') === 'kim') { F.kim = !F.kim; F.impl = ''; F.apl.forEach(function (r) { r.impl = ''; }); render(); return; }
     if (g('data-aa')) { F.apl.push({ unit: '', impl: '', driver: '' }); render(); return; }
@@ -188,7 +188,7 @@
     if (F.cara === 'mekanis') { w.kim = F.kim; if (F.jenis === 'rcn') w.impl = F.impl; }
     if (F.jenis === 'krj') {
       if (F.cara !== 'tanpa') w.pengawas = F.pengawas;
-      if (F.cara === 'manual') { w.vendor = F.vendor; w.tipe = F.tipe === 'harian' ? 'harian' : 'vendor'; if (F.sub) w.sub = F.sub; w.tenaga = +F.tenaga || 0; }
+      if (F.cara === 'manual') { w.vendor = F.vendor; w.tipe = (F.tipe && F.vendor === F.v0) ? F.tipe : tipeOf(F.vendor); if (F.sub) w.sub = F.sub; w.tenaga = +F.tenaga || 0; }
       if (F.cara === 'mekanis') w.apl = F.apl.filter(function (r) { return r.unit || r.driver || r.impl; });
       if (kim && F.cara !== 'tanpa') { w.unitTgk = F.unitTgk; w.driverTgk = F.driverTgk; }
     }

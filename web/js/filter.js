@@ -1,13 +1,13 @@
-/* HZ Plant - filter peta (mode Peta): panel utama (tahap, bulan, perlu survei, ulang) + 4 tombol (PC/RC, Umur, Vendor, Cara) */
+/* HZ Plant - filter peta (mode Peta): panel utama (tahap, bulan, perlu survei, ulang) + 4 tombol (PC/RC, Rencana/Dikerjakan, Vendor, Cara) */
 (function () {
   'use strict';
-  var HP = window.HP = window.HP || {}, D = HP.D, S = { st: [], bulan: '', bulan2: '', srv: false, ulang: false, pc: '', umur: '', vendor: '', sub: '', cara: '' }, memo = {}, panel, btns, fb, back, pop;
+  var HP = window.HP = window.HP || {}, D = HP.D, S = { st: [], bulan: '', bulan2: '', srv: false, ulang: false, pc: '', jenis: '', vendor: '', sub: '', cara: '' }, memo = {}, panel, btns, fb, back, pop;
   var NM = ['Pre', 'Spot', 'Post 1', 'Post 2', 'Post 3'];
   var UM = [['0-3', '0-3 bulan', 0, 3], ['4-6', '4-6 bulan', 4, 6], ['7-9', '7-9 bulan', 7, 9], ['10-12', '10-12 bulan', 10, 12], ['13+', 'Lebih dari 12 bulan', 13, 999]];
   var CR = [['manual', 'Manual'], ['mek-kim', 'Mekanis chemical'], ['mek-non', 'Mekanis non-chemical'], ['tanpa', 'Tanpa']];
-  var BT = [['pc', 'eco', 'PC / RC'], ['umur', 'schedule', 'Umur tanaman'], ['vendor', 'person', 'Vendor'], ['cara', 'build', 'Cara']];
+  var BT = [['pc', 'eco', 'PC / RC'], ['jenis', 'cal', 'Rencana / Dikerjakan'], ['vendor', 'person', 'Vendor'], ['cara', 'build', 'Cara']];
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function active() { return S.st.length || S.bulan || S.bulan2 || S.srv || S.ulang || S.pc || S.umur || S.vendor || S.cara; }
+  function active() { return S.st.length || S.bulan || S.bulan2 || S.srv || S.ulang || S.pc || S.jenis || S.vendor || S.cara; }
   function caraKey(w) { return !w ? '' : w.cara === 'manual' ? 'manual' : w.cara === 'tanpa' ? 'tanpa' : (w.kim === false ? 'mek-non' : 'mek-kim'); }
   function ageM(name) { var c = D.status(name).cycle; if (!c) return -1; var a = c.split('-'), n = new Date(); return (n.getFullYear() - +a[0]) * 12 + n.getMonth() + 1 - +a[1]; }
   var BL = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -30,14 +30,15 @@
     var w = st.lastW || (st.plan || null);
     if (S.st.length || S.bulan) {
       var pr = per(), A = st.A, ok = false;
-      if (S.st.length) { S.st.forEach(function (k) { if (inP(A.last[k], pr) || (A.plan && HP.warna.STG.indexOf(A.plan.kat) === k && inP(A.plan.tgl, pr))) ok = true; }); }
-      else { var d = st.S >= 0 && st.lastW ? st.lastW.tgl : (A.plan ? A.plan.tgl : ''); ok = inP(d, pr); }
+      if (S.st.length) { S.st.forEach(function (k) { if ((S.jenis !== 'rcn' && inP(A.last[k], pr)) || (S.jenis !== 'krj' && A.plan && HP.warna.STG.indexOf(A.plan.kat) === k && inP(A.plan.tgl, pr))) ok = true; }); }
+      else { var d = S.jenis === 'rcn' ? (A.plan ? A.plan.tgl : '') : S.jenis === 'krj' ? (st.lastW ? st.lastW.tgl : '') : (st.S >= 0 && st.lastW ? st.lastW.tgl : (A.plan ? A.plan.tgl : '')); ok = inP(d, pr); }
       if (!ok) return false;
     }
     if (S.srv && !st.need) return false;
     if (S.ulang && !st.ulang) return false;
     if (S.pc) { var s = D.status(b.name).st || ''; if (S.pc === 'PC' ? s !== 'PC' : s.indexOf('RC') !== 0) return false; }
-    if (S.umur) { var m = ageM(b.name), u = UM.filter(function (x) { return x[0] === S.umur; })[0]; if (m < 0 || m < u[2] || m > u[3]) return false; }
+    if (S.jenis === 'rcn' && !st.A.plan) return false;
+    if (S.jenis === 'krj' && !st.lastW) return false;
     if (S.vendor && !(w && w.vendor === S.vendor)) return false;
     if (S.sub && !(w && w.sub === S.sub)) return false;
     if (S.cara && caraKey(w) !== S.cara) return false;
@@ -99,11 +100,11 @@
     if (b.getAttribute('data-per')) { perOpen = !perOpen; fill(); return; }
     if (b.getAttribute('data-st') != null) { var i = +b.getAttribute('data-st'), k = S.st.indexOf(i); if (k >= 0) S.st.splice(k, 1); else S.st.push(i); changed(); }
     else if (b.getAttribute('data-tg')) { var g = b.getAttribute('data-tg'); S[g] = !S[g]; changed(); }
-    else if (b.getAttribute('data-reset')) { S = { st: [], bulan: '', bulan2: '', srv: false, ulang: false, pc: '', umur: '', vendor: '', sub: '', cara: '' }; changed(); }
+    else if (b.getAttribute('data-reset')) { S = { st: [], bulan: '', bulan2: '', srv: false, ulang: false, pc: '', jenis: '', vendor: '', sub: '', cara: '' }; changed(); }
   }
   function opts(key) {
     if (key === 'pc') return [['PC', 'PC'], ['RC', 'RC']];
-    if (key === 'umur') return UM.map(function (x) { return [x[0], x[1]]; });
+    if (key === 'jenis') return [['rcn', 'Rencana'], ['krj', 'Sudah dikerjakan']];
     if (key === 'vendor') { var r = []; (D.lists.vendor || []).forEach(function (v) { r.push([v.nama, v.nama, '']); (v.sub || []).forEach(function (s) { r.push([s.nama, s.nama, v.nama]); }); }); return r; }
     return CR;
   }
