@@ -2,11 +2,16 @@ package com.hz.plant;
 
 import android.content.Intent;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.view.Window;
 import android.webkit.ValueCallback;
 import android.webkit.WebView;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -21,6 +26,58 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         lockTextZoom();
         bars();
+        takeIntent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (takeIntent(intent)) {
+            try {
+                getBridge().getWebView().post(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            getBridge().getWebView().evaluateJavascript("(function(){if(window.hzIncoming)window.hzIncoming();})()", null);
+                        } catch (Throwable ignored) {
+                        }
+                    }
+                });
+            } catch (Throwable ignored) {
+            }
+        }
+    }
+
+    /** Berkas .hanz yang dibuka / dibagikan dari aplikasi lain (WhatsApp dll) disalin ke cache; halaman membacanya lewat Filesystem. */
+    @SuppressWarnings("deprecation")
+    private boolean takeIntent(Intent it) {
+        try {
+            if (it == null) return false;
+            String a = it.getAction();
+            Uri u = null;
+            if (Intent.ACTION_VIEW.equals(a)) u = it.getData();
+            else if (Intent.ACTION_SEND.equals(a)) u = (Uri) it.getParcelableExtra(Intent.EXTRA_STREAM);
+            if (u == null) return false;
+            InputStream in = getContentResolver().openInputStream(u);
+            if (in == null) return false;
+            File f = new File(getCacheDir(), "incoming.hanz");
+            FileOutputStream o = new FileOutputStream(f);
+            byte[] b = new byte[16384];
+            int n;
+            long tot = 0;
+            while ((n = in.read(b)) > 0) {
+                tot += n;
+                if (tot > 40L * 1024 * 1024) break;
+                o.write(b, 0, n);
+            }
+            o.close();
+            in.close();
+            it.setData(null);
+            return true;
+        } catch (Throwable e) {
+            return false;
+        }
     }
 
     /** Ukuran teks tidak ikut pengaturan font sistem, supaya tombol sama besar di semua ponsel. */

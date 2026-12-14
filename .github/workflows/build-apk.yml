@@ -142,6 +142,45 @@ jobs:
           sed -i 's#</manifest>#    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />\n</manifest>#' "$MANIFEST"
           grep -q 'ACCESS_FINE_LOCATION' "$MANIFEST"
 
+      - name: Daftarkan berkas .hanz di manifest
+        run: |
+          python3 - << 'EOF2'
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p).read()
+          f = r"""
+              <intent-filter>
+                  <action android:name="android.intent.action.VIEW" />
+                  <category android:name="android.intent.category.DEFAULT" />
+                  <category android:name="android.intent.category.BROWSABLE" />
+                  <data android:scheme="content" />
+                  <data android:scheme="file" />
+                  <data android:mimeType="application/octet-stream" />
+                  <data android:mimeType="application/x-hanz" />
+              </intent-filter>
+              <intent-filter>
+                  <action android:name="android.intent.action.VIEW" />
+                  <category android:name="android.intent.category.DEFAULT" />
+                  <category android:name="android.intent.category.BROWSABLE" />
+                  <data android:scheme="content" />
+                  <data android:scheme="file" />
+                  <data android:host="*" />
+                  <data android:mimeType="*/*" />
+                  <data android:pathPattern=".*\\.hanz" />
+                  <data android:pathPattern=".*\\..*\\.hanz" />
+                  <data android:pathPattern=".*\\..*\\..*\\.hanz" />
+              </intent-filter>
+              <intent-filter>
+                  <action android:name="android.intent.action.SEND" />
+                  <category android:name="android.intent.category.DEFAULT" />
+                  <data android:mimeType="application/octet-stream" />
+              </intent-filter>
+          """
+          i = s.index('</activity>')
+          s = s[:i] + f + s[i:]
+          open(p, 'w').write(s)
+          EOF2
+          grep -q 'x-hanz' android/app/src/main/AndroidManifest.xml
+
       - name: Perbaiki konflik versi Kotlin
         run: |
           cat >> android/build.gradle << 'EOF2'

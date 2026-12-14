@@ -71,10 +71,12 @@
   function stats() {
     var names = {}; D.orphans(HP.blocks().map(function (b) { return b.name; })).forEach(function (x) { names[x.b.name] = 1; });
     var d = dups(), c = D.cek || {};
-    return { dups: d, orphans: Object.keys(names).length, rej: (c.rejected || []).length, pdfOnly: (c.pdfOnly || []).length, noArea: HP.blocks().filter(function (b) { return b.hs !== 'pdf'; }).length, total: d.length + Object.keys(names).length + (c.rejected || []).length + (c.pdfOnly || []).length };
+    return { dups: d, orphans: Object.keys(names).length, rej: (c.rejected || []).length, pdfOnly: (c.pdfOnly || []).length, noArea: HP.blocks().filter(function (b) { return b.hs !== 'pdf'; }).length, total: d.length + Object.keys(names).length + ((c.bentrok || []).length ? 1 : 0) + (c.rejected || []).length + (c.pdfOnly || []).length };
   }
   function openCek() {
     var pb = shell('Cek blok', 'CEK', 'Menu \u203A Cek blok'), st = stats(), c = D.cek || {}, h = '<div class="muted">Hanya untuk dilihat. Perbaikan nama dan bentuk blok dilakukan di HZ Trip, lalu impor ulang.</div>';
+    var bt = c.bentrok || [];
+    if (bt.length) { h += '<div class="gh">Bentrok hasil gabung (' + bt.length + ')</div><div class="muted">Catatan berbeda untuk blok, tahap, jenis, dan tanggal yang sama; keduanya tetap tersimpan. Periksa di riwayat blok, hapus yang salah.</div>'; bt.forEach(function (x) { h += '<div class="hi lo"><span>' + esc(x.blok) + ' \u00B7 ' + esc(D.katName(x.kat)) + ' \u00B7 ' + (x.jenis === 'rcn' ? 'Rencana' : 'Dikerjakan') + ' \u00B7 ' + D.dmy(x.tgl) + ' \u00B7 dari ' + esc(x.dari) + '</span></div>'; }); h += '<button class="btn sec" data-bc="1">Kosongkan daftar bentrok</button>'; }
     h += '<div class="gh">Nama ganda (' + st.dups.length + ')</div>';
     if (!st.dups.length) h += '<div class="muted">Tidak ada.</div>';
     st.dups.forEach(function (x) {
@@ -95,6 +97,7 @@
     h += '<div class="gh">Tanpa luas dari PDF (' + na.length + ')</div>' + (na.length ? '<div class="ck">' + esc(na.slice(0, 60).map(function (b) { return b.name; }).join(', ')) + (na.length > 60 ? ', \u2026' : '') + '</div>' : '<div class="muted">Semua blok memakai luas PDF.</div>');
     pb.innerHTML = h;
     pb.onclick = function (e) {
+      var bc = e.target.closest && e.target.closest('[data-bc]'); if (bc) { D.cek.bentrok = []; D.saveCek(); openCek(); return; }
       var t = e.target.closest && e.target.closest('[data-z]'); if (!t) return;
       var a = t.getAttribute('data-z').split('|'), arr = HP.blocks().filter(function (b) { return b.name === a[0]; }), b = arr[+a[1]]; if (!b) return;
       close(); HP.blokmap.flash(b);
