@@ -68,10 +68,11 @@
     out.sort(function (x, y) { return x.name < y.name ? -1 : 1; });
     return out;
   }
+  function pdfLeft() { var have = {}; HP.blocks().forEach(function (b) { have[nk(b.name)] = 1; }); return ((D.cek || {}).pdfOnly || []).filter(function (n) { return !have[nk(n)]; }); }
   function stats() {
     var names = {}; D.orphans(HP.blocks().map(function (b) { return b.name; })).forEach(function (x) { names[x.b.name] = 1; });
     var d = dups(), c = D.cek || {};
-    return { dups: d, orphans: Object.keys(names).length, rej: (c.rejected || []).length, pdfOnly: (c.pdfOnly || []).length, noArea: HP.blocks().filter(function (b) { return b.hs !== 'pdf' && b.hs !== 'hzt'; }).length, total: d.length + Object.keys(names).length + ((c.bentrok || []).length ? 1 : 0) + (c.rejected || []).length + (c.pdfOnly || []).length };
+    return { dups: d, orphans: Object.keys(names).length, rej: (c.rejected || []).length, pdfOnly: pdfLeft().length, noArea: HP.blocks().filter(function (b) { return b.hs !== 'pdf' && b.hs !== 'hzt'; }).length, total: d.length + Object.keys(names).length + ((c.bentrok || []).length ? 1 : 0) + (c.rejected || []).length + (c.pdfOnly || []).length };
   }
   function openCek(q0) {
     var pb = shell('Cek blok', 'CEK', 'Menu \u203A Cek blok', '<button class="ab ghost" data-rf="1" aria-label="Refresh">' + HP.ic('sync') + '</button>'), st = stats(), c = D.cek || {}, h = '<div class="muted">Nama dan bentuk blok diperbaiki di HZ Trip, lalu impor ulang. Blok yang tidak ikut diperbarui bisa dihapus satu per satu di bawah; riwayatnya tetap tersimpan.</div>';
@@ -92,7 +93,7 @@
       if (x.b.name !== last) { last = x.b.name; h += '<div class="ck"><b>' + esc(last) + '</b></div>'; }
       h += '<div class="hi lo"><span>' + D.dmy(x.w.tgl) + ' \u00B7 ' + esc(D.katName(x.w.kat)) + ' \u00B7 ' + D.caraName(x.w.cara) + ' \u00B7 ' + (x.w.jenis === 'rcn' ? 'Rencana' : 'Dikerjakan') + ' \u00B7 ' + D.fmt(x.b.ha) + ' ha</span></div>';
     });
-    h += '<div class="gh">Ada di PDF, tidak ada di data (' + st.pdfOnly + ')</div>' + (st.pdfOnly ? '<div class="ck">' + esc(c.pdfOnly.join(', ')) + '</div>' : '<div class="muted">Tidak ada, atau belum dicek. Jalankan Menu \u203A Peta PDF \u203A Ambil luas dari PDF.</div>');
+    h += '<div class="gh">Ada di PDF, tidak ada di data (' + st.pdfOnly + ')</div>' + (st.pdfOnly ? '<div class="ck">' + esc(pdfLeft().join(', ')) + '</div>' : '<div class="muted">Tidak ada, atau belum dicek. Jalankan Menu \u203A Peta PDF \u203A Ambil luas dari PDF.</div>');
     h += '<div class="gh">Ditolak saat impor terakhir (' + st.rej + ')</div>' + (st.rej ? c.rejected.map(function (r) { return '<div class="hi lo"><span>' + esc(r.name) + ' \u00B7 ' + esc(r.why) + '</span></div>'; }).join('') : '<div class="muted">Tidak ada.</div>');
     var na = HP.blocks().filter(function (b) { return b.hs !== 'pdf' && b.hs !== 'hzt'; });
     h += '<div class="gh">Tanpa luas dari PDF (' + na.length + ')</div>' + (na.length ? '<div class="muted">Ketuk nomor untuk membuka blok di peta.</div><div class="chps">' + na.map(function (b) { return '<button class="chp" data-nb="' + HP.blocks().indexOf(b) + '">' + esc(b.name) + '</button>'; }).join('') + '</div>' : '<div class="muted">Semua blok memakai luas PDF.</div>');
@@ -100,7 +101,7 @@
     function delList() {
       var q = (pb.querySelector('#ckQ').value || '').replace(/\s+/g, '').toUpperCase(), all = HP.blocks(), r = all.filter(function (b) { return !q || String(b.name).replace(/\s+/g, '').toUpperCase().indexOf(q) >= 0; }), L = pb.querySelector('#ckL');
       if (!q) { L.innerHTML = ''; return; }
-      var m = r.slice(0, 30).map(function (b) { var i = all.indexOf(b); return '<div class="hi lo"><span>' + esc(b.name) + ' \u00B7 ' + HP.fmtHa(b) + ' ha \u00B7 ' + D.worksOf(b.name).length + ' catatan</span><button class="btn dng" data-d="' + i + '">Hapus</button></div>'; }).join('');
+      var m = r.slice(0, 30).map(function (b) { var i = all.indexOf(b); return '<div class="hi lo"><button class="nb" data-nb="' + i + '">' + esc(b.name) + ' \u00B7 ' + HP.fmtHa(b) + ' ha \u00B7 ' + D.worksOf(b.name).length + ' catatan</button><button class="btn dng" data-d="' + i + '">Hapus</button></div>'; }).join('');
       L.innerHTML = m || '<div class="muted">Tidak ada blok yang cocok.</div>';
       if (r.length > 30) L.innerHTML += '<div class="muted">Menampilkan 30 dari ' + r.length + '. Ketik lebih lengkap untuk mempersempit.</div>';
     }

@@ -124,7 +124,7 @@
   }
   function showBar() {
     hideBar(); bar = document.createElement('div'); bar.id = 'pkBar';
-    bar.innerHTML = '<div class="pkt"><b>PETA PERIKSA</b><span>' + esc(cur.from.n) + ' · ' + cur.works.length + ' pekerjaan · ' + dot(cur.st || '') + '</span></div><div class="pkb"><button data-a="sum">Sumber</button><button data-a="mrg" class="pri">Gabungkan</button><button data-a="x">Tutup</button></div>';
+    bar.innerHTML = '<div class="pkt"><b>PETA PERIKSA</b><span>' + esc(cur.from.n) + ' · ' + cur.works.length + ' pekerjaan · ' + dot(cur.st || '') + '</span></div><div class="pkb"><button class="btn sec" data-a="sum">Sumber</button><button class="btn" data-a="mrg">Gabungkan</button><button class="btn sec" data-a="x">Tutup</button></div>';
     document.body.appendChild(bar);
     ID.trust(cur.from).then(function (t) { cur.st = t.st; if (bar) bar.querySelector('.pkt span').innerHTML = esc(cur.from.n) + ' · ' + cur.works.length + ' pekerjaan · ' + dot(t.st) + esc(TXT[t.st]); });
     bar.onclick = function (e) { var b = e.target.closest && e.target.closest('button'); if (!b) return; var a = b.getAttribute('data-a'); if (a === 'x') leave(); else if (a === 'sum') sumber(cur); else if (a === 'mrg') merge(cur); };

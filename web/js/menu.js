@@ -7,11 +7,12 @@
   var LISTS = [
     ['Umum', [['pengawas', 'Pengawas'], ['vendor', 'Mandor / Vendor'], ['driver', 'Driver'], ['unitApl', 'Unit aplikasi'], ['sebab', 'Penyebab ulang']]],
     ['Chemical', [['implKim', 'Implemen chemical'], ['herb', 'Herbisida (kg / liter)'], ['unitTgk', 'Unit tangki']]],
-    ['Non-chemical', [['implNon', 'Implemen non-chemical']]]
+    ['Non-chemical', [['implNon', 'Implemen non-chemical']]],
+    ['Ekstra', [['ekstra', 'Ekstra (awalan e)']]]
   ];
   var LBL = {};
   LISTS.forEach(function (g) { g[1].forEach(function (x) { LBL[x[0]] = x[1]; }); });
-  var KODE = { pengawas: 'PGW', vendor: 'VDR', driver: 'DRV', unitApl: 'UAP', sebab: 'SBB', implKim: 'IKM', herb: 'HRB', unitTgk: 'UTK', implNon: 'INK' };
+  var KODE = { pengawas: 'PGW', vendor: 'VDR', driver: 'DRV', unitApl: 'UAP', sebab: 'SBB', implKim: 'IKM', herb: 'HRB', unitTgk: 'UTK', implNon: 'INK', ekstra: 'EKS' };
 
   function tplDirty() { return tsnap !== null && JSON.stringify(D.set) !== tsnap; }
   function tplBar() { var b = $('tpBar'); if (b) b.hidden = !tplDirty(); }
@@ -50,7 +51,7 @@
   function count() { for (var k in LBL) { var e = $('cn_' + k); if (e) e.textContent = (D.lists[k] || []).length ? String(D.lists[k].length) : ''; } }
 
   // ---------- editor daftar ----------
-  function itemText(k, it) { if (k === 'sebab') return it; var h = D.hint(k, it); return D.keyOf(k, it) + (h ? '  \u00B7  ' + h : ''); }
+  function itemText(k, it) { if (k === 'sebab') return it; if (k === 'ekstra') return 'e ' + it.nama; var h = D.hint(k, it); return D.keyOf(k, it) + (h ? '  \u00B7  ' + h : ''); }
   function listDirty() { return cur && JSON.stringify(D.lists[cur.k]) !== cur.snap; }
   function listClose() { cmpClose(); if (cur) cur.d.remove(); cur = null; }
   function listBack() { if (!cur) return; if (listDirty()) { if (!confirm('Buang perubahan?')) return; D.lists[cur.k] = JSON.parse(cur.snap); } listClose(); count(); }
@@ -63,7 +64,7 @@
     function draw(keep) {
       var o = d.querySelector('.pb'), sc = o ? o.scrollTop : 0, arr = D.lists[k], h = '<div class="ph">' + HP.ttl('b', LBL[k], 'MNU.LST.' + KODE[k], 'Menu \u203A Daftar pilihan \u203A ' + LBL[k]).replace('<b ', '<h3 ').replace('</b>', '</h3>') + '</div><div class="pb"><div class="lst">';
       if (!arr.length) h += '<div class="muted" style="padding:10px">Belum ada isi. Tekan "+ Tambah baru".</div>';
-      arr.forEach(function (it, i) { h += '<div class="li"><button class="nm" data-r="' + i + '">' + esc(itemText(k, it)) + '</button><button class="x" data-x="' + i + '" aria-label="Hapus">' + HP.ic('close') + '</button></div>'; });
+      arr.forEach(function (it, i) { h += '<div class="li"><button class="nm" data-r="' + i + '">' + (k === 'ekstra' ? '<i class="ekd" style="background:' + esc(it.warna) + '"></i>' : '') + esc(itemText(k, it)) + '</button><button class="x" data-x="' + i + '" aria-label="Hapus">' + HP.ic('close') + '</button></div>'; });
       h += '</div></div><div class="pf"><button class="btn pri" id="liNew">+ Tambah baru</button><div class="g2"><button class="btn sec" data-c="1">Batal</button><button class="btn" data-ok="1">Simpan</button></div></div>';
       d.innerHTML = '<div>' + h + '</div>'; d.querySelector('.pb').scrollTop = keep ? 1e6 : sc;
     }
@@ -73,6 +74,7 @@
       var arr = D.lists[k], flds = F ? F.map(function (f) { return { k: f[0], t: f[1] }; }) : [{ k: '_', t: 'Nama baru' }];
       var vals = ed >= 0 ? (typeof arr[ed] === 'string' ? { _: arr[ed] } : JSON.parse(JSON.stringify(arr[ed]))) : {};
       if (k === 'herb' && !vals.sat) vals.sat = 'liter';
+      if (k === 'ekstra' && !vals.warna) { var usd = arr.map(function (x) { return x.warna; }); vals.warna = D.EKP.filter(function (c) { return usd.indexOf(c) < 0; })[0] || D.EKP[arr.length % D.EKP.length]; }
       if (k === 'vendor' && !Array.isArray(vals.sub)) vals.sub = [];
       if (k === 'vendor' && vals.tipe !== 'harian') vals.tipe = 'vendor';
       cmp = document.createElement('div'); cmp.id = 'cmp'; document.body.appendChild(cmp);
@@ -85,6 +87,7 @@
         flds.forEach(function (f, i) {
           h += '<label>' + esc(f.t) + (i === 0 ? ' *' : '') + '<input data-fk="' + f.k + '" placeholder="' + esc(f.t) + '" autocomplete="off" value="' + esc(vals[f.k] || '') + '"' + (/^(no|nip|kode|aset)$/.test(f.k) ? ' autocapitalize="characters"' : '') + '></label>';
         });
+        if (k === 'ekstra') h += '<label>Warna huruf e<div class="ekp">' + D.EKP.map(function (c) { return '<button data-ew="' + c + '" class="' + (vals.warna === c ? 'on' : '') + '" style="background:' + c + '" aria-label="' + c + '"></button>'; }).join('') + '</div></label>';
         if (k === 'herb') h += '<label>Satuan<div class="seg"><button data-sv="liter" class="' + (vals.sat === 'liter' ? 'on' : '') + '">liter</button><button data-sv="kg" class="' + (vals.sat === 'kg' ? 'on' : '') + '">kg</button></div></label>';
         if (k === 'vendor') h += '<label>Jenis pekerja<div class="seg"><button data-tv="vendor" class="' + (vals.tipe !== 'harian' ? 'on' : '') + '">Vendor</button><button data-tv="harian" class="' + (vals.tipe === 'harian' ? 'on' : '') + '">Harian</button></div></label>';
         if (k === 'vendor') {
@@ -99,7 +102,7 @@
       }
       function finish() {
         keep();
-        var it; if (F) { it = {}; F.forEach(function (f) { it[f[0]] = (vals[f[0]] || '').trim(); }); if (k === 'herb') it.sat = vals.sat || 'liter'; if (k === 'vendor') { it.sub = vals.sub.filter(function (x) { return x.nama; }); it.tipe = vals.tipe === 'harian' ? 'harian' : 'vendor'; } } else it = (vals._ || '').trim();
+        var it; if (F) { it = {}; F.forEach(function (f) { it[f[0]] = (vals[f[0]] || '').trim(); }); if (k === 'herb') it.sat = vals.sat || 'liter'; if (k === 'ekstra') { it.nama = it.nama.replace(/^e\s+/i, '').trim(); it.warna = vals.warna || D.EKP[0]; } if (k === 'vendor') { it.sub = vals.sub.filter(function (x) { return x.nama; }); it.tipe = vals.tipe === 'harian' ? 'harian' : 'vendor'; } } else it = (vals._ || '').trim();
         var key = D.nk(D.keyOf(k, it));
         if (!key) { HP.toast((F ? F[0][1] : 'Nama') + ' wajib diisi', 2000); return; }
         if (arr.some(function (x, i) { return i !== ed && D.nk(D.keyOf(k, x)) === key; })) { HP.toast(D.keyOf(k, it) + ' sudah ada di daftar ini', 2200); return; }
@@ -118,6 +121,7 @@
         if (e.target === cmp) { cmpClose(); return; }
         if (!b) return;
         if (b.getAttribute('data-tv')) { keep(); vals.tipe = b.getAttribute('data-tv'); cd(); return; }
+        if (b.getAttribute('data-ew')) { keep(); vals.warna = b.getAttribute('data-ew'); cd(); return; }
         if (b.getAttribute('data-sv')) { keep(); vals.sat = b.getAttribute('data-sv'); cd(); return; }
         if (b.getAttribute('data-sa')) { keep(); vals.sub.push({ nama: '', nip: '' }); cd(true); return; }
         if (b.getAttribute('data-sx') != null) { keep(); vals.sub.splice(+b.getAttribute('data-sx'), 1); cd(); return; }

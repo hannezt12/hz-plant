@@ -3,23 +3,24 @@
   'use strict';
   var HP = window.HP = window.HP || {};
   var MON = ['#1F2937', '#7F1D1D', '#14532D', '#581C87', '#134E4A', '#831843', '#365314', '#7C2D12', '#312E81', '#164E63', '#4A2C0F', '#0F1F4B'];
-  function defLists() { return { pengawas: [], vendor: [], driver: [], unitApl: [], unitTgk: [], implKim: [], implNon: [], herb: [], sebab: ['Hujan setelah semprot', 'Dosis kurang', 'Semprotan tidak merata', 'Gulma tahan', 'Air kurang bersih', 'Lainnya'] }; }
+  function defLists() { return { pengawas: [], vendor: [], driver: [], unitApl: [], unitTgk: [], implKim: [], implNon: [], herb: [], ekstra: [], sebab: ['Hujan setelah semprot', 'Dosis kurang', 'Semprotan tidak merata', 'Gulma tahan', 'Air kurang bersih', 'Lainnya'] }; }
   function defSet() { return { border: 4, stage: { pre: '#7B3FE4', spot: '#E0342B', p1: '#1668E3', p2: '#12924A', p3: '#F28C00' }, month: MON.slice() }; }
   var D = HP.D = { lists: defLists(), set: defSet(), works: [], stat: [], log: [], surv: [], kol: [] };
   D.defSet = defSet;
   // bentuk daftar: orang {nama,nip}; unit/implemen {no,nama,ket,aset}; herbisida {n,item,kode,sat}
-  var KEY = { pengawas: 'nama', vendor: 'nama', driver: 'nama', unitApl: 'no', unitTgk: 'no', implKim: 'no', implNon: 'no', herb: 'n' };
+  var KEY = { pengawas: 'nama', vendor: 'nama', driver: 'nama', unitApl: 'no', unitTgk: 'no', implKim: 'no', implNon: 'no', herb: 'n', ekstra: 'nama' };
   var FLD = {
     pengawas: [['nama', 'Nama'], ['nip', 'NIP']], vendor: [['nama', 'Nama mandor / vendor'], ['nip', 'NIP / ID']], driver: [['nama', 'Nama'], ['nip', 'NIP']],
     unitApl: [['no', 'No unit'], ['nama', 'Nama unit'], ['ket', 'Keterangan'], ['aset', 'No aset']], unitTgk: [['no', 'No unit'], ['nama', 'Nama unit'], ['ket', 'Keterangan'], ['aset', 'No aset']],
     implKim: [['no', 'No unit'], ['nama', 'Nama unit'], ['ket', 'Keterangan'], ['aset', 'No aset']], implNon: [['no', 'No unit'], ['nama', 'Nama unit'], ['ket', 'Keterangan'], ['aset', 'No aset']],
-    herb: [['n', 'Herbisida'], ['item', 'Nama item'], ['kode', 'Kode item']]
+    herb: [['n', 'Herbisida'], ['item', 'Nama item'], ['kode', 'Kode item']], ekstra: [['nama', 'Nama Ekstra (awalan e otomatis)']]
   };
   D.KEY = KEY; D.FLD = FLD; D.cek = { tgl: 0, rejected: [], pdfOnly: [] };
   D.keyOf = function (k, it) { return typeof it === 'string' ? it : String((it && it[KEY[k]]) || ''); };
   D.hint = function (k, it) {
     if (typeof it === 'string') return '';
     if (k === 'herb') return [it.item, it.kode, it.sat].filter(Boolean).join(' \u00B7 ');
+    if (k === 'ekstra') return '';
     if (k === 'vendor') return [it.nip ? 'NIP ' + it.nip : '', it.tipe === 'harian' ? 'Harian' : 'Vendor'].filter(Boolean).join(' \u00B7 ');
     if (KEY[k] === 'nama') return it.nip ? 'NIP ' + it.nip : '';
     return [it.nama, it.ket, it.aset ? 'Aset ' + it.aset : ''].filter(Boolean).join(' \u00B7 ');
@@ -27,7 +28,8 @@
   D.keys = function (k) { return (D.lists[k] || []).map(function (x) { return D.keyOf(k, x); }); };
   D.norm = function () {
     Object.keys(KEY).forEach(function (k) {
-      D.lists[k] = (D.lists[k] || []).map(function (x) {
+      D.lists[k] = (D.lists[k] || []).map(function (x, i) {
+        if (k === 'ekstra') { var nx = typeof x === 'string' ? { nama: x } : x; nx.nama = String(nx.nama || '').replace(/^e\s+/i, '').trim(); if (!nx.warna) nx.warna = D.EKP[i % D.EKP.length]; return nx; }
         if (typeof x !== 'string') { if (k === 'herb') { x.item = x.item || ''; x.kode = x.kode || ''; } if (k === 'vendor' && !Array.isArray(x.sub)) x.sub = []; return x; }
         if (k === 'herb') return { n: x, item: '', kode: '', sat: 'liter' };
         return KEY[k] === 'nama' ? (k === 'vendor' ? { nama: x, nip: '', sub: [] } : { nama: x, nip: '' }) : { no: x, nama: '', ket: '', aset: '' };
@@ -70,7 +72,25 @@
   D.saveLists = function () { return HP.kv.put('lists', D.lists); };
   D.saveCek = function () { return HP.kv.put('cek', D.cek); };
   D.saveSet = function () { return HP.kv.put('set', D.set); };
-  D.saveWorks = function () { return HP.kv.put('works', D.works); };
+  D._wv = 0; D.saveWorks = function () { D._wv++; return HP.kv.put('works', D.works); };
+  // ---------- Ekstra: perlakuan tambahan berawalan "e" (kat = 'e:nama'); tidak mengubah warna/tahap blok; lencana "e" 8 hari ----------
+  D.EKP = ['#C026D3', '#0891B2', '#CA8A04', '#DB2777', '#92400E', '#334155', '#84CC16', '#0EA5E9']; D.EKDUR = 8;
+  D.isEk = function (k) { return /^e:/.test(String(k || '')); };
+  D.ekName = function (k) { return 'e ' + String(k).slice(2); };
+  D.ekCol = function (k) { var l = D.lists.ekstra || [], n = String(k).slice(2); for (var i = 0; i < l.length; i++) if (l[i].nama === n) return l[i].warna; return '#6B7280'; };
+  function dayN(t) { var a = String(t).split('-'); return Math.round(Date.UTC(+a[0], +a[1] - 1, +a[2]) / 864e5); }
+  D.ekIndex = function () {   // catatan Ekstra per blok; di-cache sampai D.works berubah
+    var c = D._ekc, td = dayN(new Date().toISOString().slice(0, 10));
+    if (c && c.ref === D.works && c.n === D.works.length && c.v === D._wv) return c;
+    c = { ref: D.works, n: D.works.length, v: D._wv, byBlk: {}, noBlk: [] };
+    D.works.forEach(function (w) { if (!D.isEk(w.kat)) return; if (!(w.blok || []).length) c.noBlk.push(w); (w.blok || []).forEach(function (b) { (c.byBlk[b.name] = c.byBlk[b.name] || []).push(w); }); });
+    D._ekc = c; return c;
+  };
+  D.ekOn = function (name) {   // kunci Ekstra Dikerjakan yang masih tampil (8 hari sejak tanggal)
+    var L = D.ekIndex().byBlk[name]; if (!L) return []; var td = new Date(), t0 = Date.UTC(td.getFullYear(), td.getMonth(), td.getDate()) / 864e5, r = [];
+    L.forEach(function (w) { var d = t0 - dayN(w.tgl); if (w.jenis === 'krj' && d >= 0 && d < D.EKDUR && r.indexOf(w.kat) < 0) r.push(w.kat); });
+    return r;
+  };
   D.addWork = function (w) { w.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); w.at = Date.now(); D.works.push(w); return D.saveWorks(); };
   D.delWork = function (id) { D.works = D.works.filter(function (w) { return w.id !== id; }); return D.saveWorks(); };
   D.worksOf = function (name) {
@@ -80,7 +100,7 @@
     return r;
   };
   D.KAT = [['pre', 'Pre'], ['spot', 'Spot'], ['p1', 'Post 1'], ['p2', 'Post 2'], ['p3', 'Post 3']];
-  D.katName = function (k) { for (var i = 0; i < D.KAT.length; i++) if (D.KAT[i][0] === k) return D.KAT[i][1]; return k; };
+  D.katName = function (k) { if (D.isEk(k)) return D.ekName(k); for (var i = 0; i < D.KAT.length; i++) if (D.KAT[i][0] === k) return D.KAT[i][1]; return k; };
   D.abc = function (tgl) { var d = +String(tgl).slice(8, 10); return d <= 10 ? 'A' : d <= 20 ? 'B' : 'C'; };
   D.dmy = function (tgl) { var a = String(tgl).split('-'); return a[2] + '/' + a[1] + '/' + a[0].slice(2); };
   D.fmt = function (n, d) { return Number(n).toFixed(d == null ? 2 : d).replace('.', ','); };
@@ -108,6 +128,8 @@
     var t = (w.jenis === 'rcn' ? 'Rencana' : 'Dikerjakan') + ' ' + D.dmy(w.tgl) + ' · ' + D.katName(w.kat) + ' · ' + D.caraName(w.cara);
     if (w.cara === 'mekanis') t += ' ' + (w.kim ? 'chemical' : 'non-chemical') + (w.impl ? ' (' + w.impl + ')' : '');
     if (b) t += ' · ' + b.name + ' ' + D.fmt(b.ha) + ' ha';
+    if (w.lok) t += ' · lokasi ' + w.lok;
+    if (w.ex && !(w.blok || []).length) t += ' · ' + D.fmt(w.ex.v) + (w.ex.sat === 'm' ? ' m' : ' ha');
     if (w.pengawas) t += ' · pengawas ' + w.pengawas;
     if (w.vendor) t += ' · ' + w.vendor + (w.sub ? ' / ' + w.sub : '') + (w.tenaga ? ' ' + w.tenaga + ' org' : '');
     if (w.unitTgk) t += ' · tangki ' + w.unitTgk + (w.driverTgk ? '/' + w.driverTgk : '');
@@ -130,6 +152,7 @@
   D.delWorkBlocks = function (id, names) {
     var w = D.findWork(id); if (!w) return Promise.resolve();
     names.forEach(function (n) { var b = w.blok.filter(function (x) { return x.name === n; })[0]; if (b) D.logAdd('Hapus catatan', D.wsum(w, b), [n]); });
+    if (!names.length) D.logAdd('Hapus catatan', D.wsum(w), []);
     w.blok = w.blok.filter(function (x) { return names.indexOf(x.name) < 0; });
     if (!w.blok.length) D.works = D.works.filter(function (x) { return x.id !== id; });
     return D.saveWorks();

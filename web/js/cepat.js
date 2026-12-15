@@ -33,16 +33,21 @@
         var P = b.pts.map(toPage), x0 = 1e12, x1 = -1e12, y0 = 1e12, y1 = -1e12;
         P.forEach(function (q) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1]; });
         if (x0 < X0) X0 = x0; if (x1 > X1) X1 = x1; if (y0 < Y0) Y0 = y0; if (y1 > Y1) Y1 = y1;
-        var st = HP.warna.get(b), it = { b: b, P: P, bb: [x0, y0, x1, y1], st: st };
+        var st = HP.warna.get(b), it = { b: b, P: P, bb: [x0, y0, x1, y1], st: st }, okF = !use || HP.filt.pass(b, st);
+        it.ek = okF ? (HP.filt.ekOn && HP.filt.ekOn() ? HP.filt.ekFor(b.name) : D.ekOn(b.name)) : [];
         all.push(it);
-        if (st && (st.fill || st.hatch) && (!use || HP.filt.pass(b, st))) items.push(it);
+        if (st && (st.fill || st.hatch) && okF) items.push(it);
+        else if (it.ek.length) { it.st = { fill: null, alpha: 0, hatch: 0, letter: '', bcol: '#111827' }; it.ekOnly = true; items.push(it); }
       });
       if (!items.length) throw new Error('Tidak ada blok yang cocok dengan filter');
       var mx = (X1 - X0) * 0.08 + 4, my = (Y1 - Y0) * 0.08 + 4;
       var crop = [Math.max(bb[0], X0 - mx), Math.max(bb[1], Y0 - my), Math.min(bb[2], X1 + mx), Math.min(bb[3], Y1 + my)];
       // legenda: luas per tahap dari blok yang tampil
       var sum = {}, order = [], hatch = false, tot = 0, nb = 0, stc = D.set.stage;
+      var ekm = {}, eko = [];
       items.forEach(function (it) {
+        (it.ek || []).forEach(function (k) { if (!(k in ekm)) { ekm[k] = 0; eko.push(k); } ekm[k] += +it.b.ha || 0; });
+        if (it.ekOnly) return;
         var o = it.st, key = null; if (o.fill) STG.forEach(function (k) { if (stc[k] === o.fill) key = k; }); if (o.hatch) hatch = true;
         var ha = +it.b.ha || 0; tot += ha; nb++;
         if (key) { if (!(key in sum)) { sum[key] = 0; order.push(key); } sum[key] += ha; }
@@ -50,10 +55,10 @@
       order.sort(function (p, q) { return STG.indexOf(p) - STG.indexOf(q); });
       var kp = lsGet('hz.kop', {}), ln = [];
       ln.push({ t: kp.judul || 'PETA PEKERJAAN PENGENDALIAN GULMA', sz: 1.7, b: 1 }); if (kp.div) ln.push({ t: kp.div, sz: 1.15, b: 1 }); ln.push({ t: 'Periode: ' + HP.filt.period(), sz: 1, b: 0 });
-      return { meta: meta, file: file, buf: g.buf, bbox: bb, items: items, all: all, crop: crop, W: crop[2] - crop[0], H: crop[3] - crop[1], sum: sum, order: order, hatch: hatch, tot: tot, nb: nb, jl: ln };
+      return { meta: meta, file: file, buf: g.buf, bbox: bb, items: items, all: all, crop: crop, W: crop[2] - crop[0], H: crop[3] - crop[1], sum: sum, order: order, ek: ekm, eko: eko, hatch: hatch, tot: tot, nb: nb, jl: ln };
     });
   }
-  function legRows() { return X.order.map(function (k) { return { col: D.set.stage[k], t: D.katName(k) + '   ' + fmt(X.sum[k]) + ' ha' }; }); }
+  function legRows() { return X.order.map(function (k) { return { col: D.set.stage[k], t: D.katName(k) + '   ' + fmt(X.sum[k]) + ' ha' }; }).concat((X.eko || []).map(function (k) { return { col: D.ekCol(k), ek: 1, t: D.ekName(k) + '   ' + fmt(X.ek[k]) + ' ha' }; })); }
   // ukuran kotak (pt) pada skala 1
   function dims(kind) {
     var f = X.fonts, fs = 0.0135 * X.W, pad = fs * 0.8, w, h;
@@ -79,7 +84,7 @@
     if (kind === 'leg') {
       var yy = y + pad, rh = fs * 1.6, sw = fs * 1.4, rows = legRows();
       ctx.font = 'bold ' + (fs * 1.1) + 'px sans-serif'; ctx.fillText('Legenda', x + pad, yy + rh / 2); yy += rh; ctx.font = fs + 'px sans-serif';
-      rows.forEach(function (r) { ctx.fillStyle = r.col; ctx.fillRect(x + pad, yy + rh * 0.2, sw, rh * 0.6); ctx.strokeStyle = '#6B7280'; ctx.lineWidth = 1; ctx.strokeRect(x + pad, yy + rh * 0.2, sw, rh * 0.6); ctx.fillStyle = '#111827'; ctx.fillText(r.t, x + pad + sw + fs * 0.6, yy + rh / 2); yy += rh; });
+      rows.forEach(function (r) { if (r.ek) { ctx.font = 'bold ' + (fs * 1.3) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = fs * 0.3; ctx.strokeStyle = '#fff'; ctx.strokeText('e', x + pad + sw / 2, yy + rh / 2); ctx.fillStyle = r.col; ctx.fillText('e', x + pad + sw / 2, yy + rh / 2); ctx.textAlign = 'left'; ctx.font = fs + 'px sans-serif'; } else { ctx.fillStyle = r.col; ctx.fillRect(x + pad, yy + rh * 0.2, sw, rh * 0.6); ctx.strokeStyle = '#6B7280'; ctx.lineWidth = 1; ctx.strokeRect(x + pad, yy + rh * 0.2, sw, rh * 0.6); } ctx.fillStyle = '#111827'; ctx.fillText(r.t, x + pad + sw + fs * 0.6, yy + rh / 2); yy += rh; });
       if (X.hatch) { ctx.fillStyle = '#fff'; ctx.fillRect(x + pad, yy + rh * 0.2, sw, rh * 0.6); ctx.save(); ctx.beginPath(); ctx.rect(x + pad, yy + rh * 0.2, sw, rh * 0.6); ctx.clip(); ctx.strokeStyle = '#111827'; ctx.lineWidth = 1; for (var i = -sw; i < sw * 2; i += fs * 0.35) { ctx.beginPath(); ctx.moveTo(x + pad + i, yy + rh * 0.8); ctx.lineTo(x + pad + i + sw, yy + rh * 0.2); ctx.stroke(); } ctx.restore(); ctx.strokeStyle = '#6B7280'; ctx.strokeRect(x + pad, yy + rh * 0.2, sw, rh * 0.6); ctx.fillStyle = '#111827'; ctx.fillText('Arsir = rencana (A/B/C), U = ulang', x + pad + sw + fs * 0.6, yy + rh / 2); yy += rh; }
       ctx.font = 'bold ' + fs + 'px sans-serif'; ctx.fillText('Total ' + X.nb + ' blok · ' + fmt(X.tot) + ' ha', x + pad, yy + rh / 2);
     } else {
@@ -173,6 +178,11 @@
         return doc.embedFont(Lib.StandardFonts.Helvetica).then(function (fr) {
           return doc.embedFont(Lib.StandardFonts.HelveticaBold).then(function (fb) {
             var page = doc.getPage(0), W = X.W, cr = X.crop, bw = Math.max(0.5, Math.min(3, 0.0007 * W)), rgb = Lib.rgb;
+            // huruf e berwarna dengan halo (cincin gelap lalu putih, lalu huruf)
+            function eDraw(ex, ey, fe, c) {
+              [[fe * 0.16, 0.1], [fe * 0.08, 1]].forEach(function (rg) { for (var a = 0; a < 8; a++) page.drawText('e', { x: ex + rg[0] * Math.cos(a * Math.PI / 4), y: ey + rg[0] * Math.sin(a * Math.PI / 4), size: fe, font: fb, color: rgb(rg[1], rg[1], rg[1]) }); });
+              page.drawText('e', { x: ex, y: ey, size: fe, font: fb, color: rgb(c[0], c[1], c[2]) });
+            }
             // poligon
             X.items.forEach(function (it) {
               var o = it.st, path = it.P.map(function (q, i) { return (i ? 'L' : 'M') + q[0].toFixed(2) + ',' + (-q[1]).toFixed(2); }).join(' ') + ' Z', c;
@@ -187,6 +197,10 @@
                 if (o.hatch === 2) for (t = x0; t < x1 + h; t += sp) { ops.push(Lib.moveTo(t, y0), Lib.lineTo(t - h, y1), Lib.stroke()); }
                 ops.push(Lib.popGraphicsState()); page.pushOperators.apply(page, ops);
               }
+              if (it.ek && it.ek.length) {
+                var fe = Math.min(0.013 * W, (it.bb[2] - it.bb[0]) * 0.5);
+                if (fe >= 4) it.ek.forEach(function (k, ix) { eDraw((it.bb[0] + it.bb[2]) / 2 - fb.widthOfTextAtSize('e', fe) / 2 + (ix - (it.ek.length - 1) / 2) * fe * 0.95, (it.bb[1] + it.bb[3]) / 2 - fe * 1.15, fe, hexRgb(D.ekCol(k))); });
+              }
               if (o.letter) {
                 var fs = Math.min(0.012 * W, (x1 - x0) * 0.55), cxp = (x0 + x1) / 2, cyp = (y0 + y1) / 2; if (fs >= 4) { var tw = fb.widthOfTextAtSize(o.letter, fs); page.drawText(o.letter, { x: cxp - tw / 2, y: cyp - fs * 0.35, size: fs, font: fb, color: rgb(0.07, 0.09, 0.15) }); }
               }
@@ -199,7 +213,7 @@
               if (k === 'leg') {
                 var yy = top - pad, rh = fs * 1.6, swd = fs * 1.4, rows = legRows();
                 tx('Legenda', x + pad, yy - rh * 0.68, fs * 1.1, 1); yy -= rh;
-                rows.forEach(function (r) { var c = hexRgb(r.col); page.drawRectangle({ x: x + pad, y: yy - rh * 0.8, width: swd, height: rh * 0.6, color: rgb(c[0], c[1], c[2]), borderColor: rgb(0.42, 0.45, 0.5), borderWidth: 0.5 }); tx(r.t, x + pad + swd + fs * 0.6, yy - rh * 0.68, fs, 0); yy -= rh; });
+                rows.forEach(function (r) { var c = hexRgb(r.col); if (r.ek) eDraw(x + pad + swd / 2 - fb.widthOfTextAtSize('e', fs * 1.3) / 2, yy - rh * 0.72, fs * 1.3, c); else page.drawRectangle({ x: x + pad, y: yy - rh * 0.8, width: swd, height: rh * 0.6, color: rgb(c[0], c[1], c[2]), borderColor: rgb(0.42, 0.45, 0.5), borderWidth: 0.5 }); tx(r.t, x + pad + swd + fs * 0.6, yy - rh * 0.68, fs, 0); yy -= rh; });
                 if (X.hatch) {
                   var hx = x + pad, hy = yy - rh * 0.8, hw = swd, hh = rh * 0.6, o2 = [Lib.pushGraphicsState(), Lib.moveTo(hx, hy), Lib.lineTo(hx + hw, hy), Lib.lineTo(hx + hw, hy + hh), Lib.lineTo(hx, hy + hh), Lib.closePath(), Lib.clip(), Lib.endPath(), Lib.setStrokingColor(rgb(0.07, 0.09, 0.15)), Lib.setLineWidth(0.6)], t2;
                   for (t2 = -hh; t2 < hw; t2 += fs * 0.35) o2.push(Lib.moveTo(hx + t2, hy), Lib.lineTo(hx + t2 + hh, hy + hh), Lib.stroke());

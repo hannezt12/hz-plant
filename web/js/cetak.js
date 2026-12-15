@@ -16,8 +16,8 @@
   // ---------- hitung isi cetakan ----------
   function grpOf(w, k) { return (C.mekSendiri && w.cara === 'mekanis') ? 'mek' : (k === 0 ? 'pre' : k === 1 ? 'spot' : 'post'); }
   function keyOf(w, k) { return C.warna === 'grup' ? grpOf(w, k) : STG[k]; }
-  function colOf(key) { return C.warna === 'grup' ? GR[key][1] : D.set.stage[key]; }
-  function nmOf(key) { return C.warna === 'grup' ? GR[key][0] : NM[STG.indexOf(key)]; }
+  function colOf(key) { return D.isEk(key) ? D.ekCol(key) : C.warna === 'grup' ? GR[key][1] : D.set.stage[key]; }
+  function nmOf(key) { return D.isEk(key) ? D.ekName(key) : C.warna === 'grup' ? GR[key][0] : NM[STG.indexOf(key)]; }
   function compute() {
     var out = { krj: {}, rcn: {} }, use = C.filter && HP.filt.active();
     var byBlk = {};
@@ -37,8 +37,22 @@
     });
     return out;
   }
+  // Ekstra ("e ...") pada bagian cetak: per kunci -> {blok: catatan}; per blok -> kunci; mengikuti periode, jenis, dan filter
+  function ekOf(sec) {
+    var use = C.filter && HP.filt.active(), fo = use && HP.filt.ekOn(), sel = fo ? HP.filt.state().ek : null, byK = {}, byB = {}, blk = {};
+    HP.blocks().forEach(function (b) { blk[b.name] = b; });
+    D.works.forEach(function (w) {
+      if (!D.isEk(w.kat) || w.tgl < C.from || w.tgl > C.to) return;
+      if (!(sec.id === 'gab' ? (w.jenis === 'krj' ? C.krj : C.rcn) : sec.id === w.jenis)) return;
+      if (sel && sel.indexOf(w.kat.slice(2)) < 0) return;
+      (w.blok || []).forEach(function (x) { var b = blk[x.name]; if (!b) return; if (use && !HP.filt.pass(b, HP.warna.get(b))) return; (byK[w.kat] = byK[w.kat] || {})[x.name] = w; var l = byB[x.name] = byB[x.name] || []; if (l.indexOf(w.kat) < 0) l.push(w.kat); });
+    });
+    var keys = Object.keys(byK).sort(), ha = {}; keys.forEach(function (k) { ha[k] = 0; Object.keys(byK[k]).forEach(function (n) { ha[k] += +(blk[n] || {}).ha || 0; }); });
+    return { byK: byK, byB: byB, keys: keys, ha: ha };
+  }
   // bagian ringkasan: gabung -> 1 bagian, pisah -> 1 per jenis
-  function sections(data) {
+  function sections(data) { var r = sections0(data); r.forEach(function (sec) { sec.ek = ekOf(sec); }); return r; }
+  function sections0(data) {
     if (C.gabung) {
       var it = {}, i; Object.keys(data.rcn).forEach(function (n) { it[n] = data.rcn[n]; it[n].rcn = true; }); Object.keys(data.krj).forEach(function (n) { it[n] = data.krj[n]; it[n].rcn = false; });
       var t = C.krj && C.rcn ? 'Rencana dan hasil kerja' : C.krj ? 'Hasil kerja' : 'Rencana kerja';
@@ -82,7 +96,7 @@
   }
   function legend(ctx, x, y, keys, hatch, grp) {
     ctx.font = '26px sans-serif'; ctx.textBaseline = 'middle'; var yy = y;
-    keys.forEach(function (k) { ctx.fillStyle = colOf(k); ctx.fillRect(x, yy, 64, 40); ctx.strokeStyle = '#9CA3AF'; ctx.lineWidth = 2; ctx.strokeRect(x, yy, 64, 40); ctx.fillStyle = '#111827'; ctx.fillText(nmOf(k) + (grp ? '   ' + fmt(grp[k]) + ' ha' : ''), x + 80, yy + 21); yy += 54; });
+    keys.forEach(function (k) { if (D.isEk(k)) { ctx.save(); ctx.font = 'bold 40px sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 8; ctx.strokeStyle = '#fff'; ctx.strokeText('e', x + 32, yy + 21); ctx.fillStyle = colOf(k); ctx.fillText('e', x + 32, yy + 21); ctx.restore(); ctx.font = '26px sans-serif'; } else { ctx.fillStyle = colOf(k); ctx.fillRect(x, yy, 64, 40); ctx.strokeStyle = '#9CA3AF'; ctx.lineWidth = 2; ctx.strokeRect(x, yy, 64, 40); } ctx.fillStyle = '#111827'; ctx.fillText(nmOf(k) + (grp ? '   ' + fmt(grp[k]) + ' ha' : ''), x + 80, yy + 21); yy += 54; });
     if (hatch) { ctx.fillStyle = '#fff'; ctx.fillRect(x, yy, 64, 40); ctx.strokeStyle = '#9CA3AF'; ctx.strokeRect(x, yy, 64, 40); ctx.save(); ctx.beginPath(); ctx.rect(x, yy, 64, 40); ctx.clip(); ctx.strokeStyle = '#111827'; ctx.lineWidth = 2; for (var i = -40; i < 70; i += 10) { ctx.beginPath(); ctx.moveTo(x + i, yy + 40); ctx.lineTo(x + i + 40, yy); ctx.stroke(); } ctx.restore(); ctx.fillStyle = '#111827'; ctx.fillText('Arsir = rencana (A/B/C)', x + 80, yy + 21); }
     ctx.textBaseline = 'alphabetic';
   }
@@ -176,6 +190,12 @@
       var p = px(q.pt), fz = Math.max(18, Math.min(40, (q.h / s) * 0.55));
       ctx.font = 'bold ' + fz + 'px sans-serif'; ctx.lineWidth = fz / 4; ctx.strokeStyle = '#fff'; ctx.strokeText(q.t, p[0], p[1]); ctx.fillStyle = '#111827'; ctx.fillText(q.t, p[0], p[1]);
     });
+    var EK = sec.ek || { byB: {}, keys: [], ha: {} };
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    G.items.forEach(function (it) {
+      var ks = EK.byB[it.b.name]; if (!ks) return; var p = px(it.c), fz = Math.max(16, Math.min(34, ((it.bb[3] - it.bb[1]) / s) * 0.4)); ctx.font = 'bold ' + fz + 'px sans-serif';
+      ks.forEach(function (k, j) { var ex = p[0] + (j - (ks.length - 1) / 2) * fz * 0.9, ey = p[1] + fz * 0.9; ctx.lineWidth = fz * 0.42; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText('e', ex, ey); ctx.lineWidth = fz * 0.24; ctx.strokeStyle = '#fff'; ctx.strokeText('e', ex, ey); ctx.fillStyle = D.ekCol(k); ctx.fillText('e', ex, ey); });
+    });
     ctx.restore(); ctx.strokeStyle = '#111827'; ctx.lineWidth = 2; ctx.strokeRect(M, top, aw, ah);
     // skala batang (kiri bawah) + panah utara (kiri atas)
     var ms = [100, 200, 500, 1000, 2000, 5000], L = ms[0], i2; for (i2 = 0; i2 < ms.length; i2++) if (ms[i2] / s <= aw * 0.25) L = ms[i2];
@@ -185,9 +205,9 @@
     mc.save(); mc.beginPath(); mc.rect(M, top, aw, ah); mc.clip(); G.items.forEach(function (it) { pathOn(mc, it); mc.fill(); mc.stroke(); }); mc.restore();
     mc.fillRect(bx - 10, by - 40, lp + 20, 58); mc.fillRect(ax - 28, ay - 78, 56, 100);
     var m = { M: M, top: top, aw: aw, ah: ah, W: W, H: H, data: mc.getImageData(0, 0, W, H).data };
-    var keys = (C.warna === 'grup' ? ['pre', 'spot', 'post', 'mek'] : STG).filter(function (k) { return used[k]; }), d = legDims(ctx, keys, hasR, st.grp);
-    cv._m = { m: m, d: d, keys: keys, hasR: hasR, grp: st.grp };
-    if (!opt.noLeg) { var pl2 = place(m, d, C.lay); drawLeg(ctx, pl2.x, pl2.y, pl2.s, d, keys, hasR, st.grp); }
+    var keys = (C.warna === 'grup' ? ['pre', 'spot', 'post', 'mek'] : STG).filter(function (k) { return used[k]; }).concat(EK.keys), lgrp = Object.assign({}, st.grp, EK.ha), d = legDims(ctx, keys, hasR, lgrp);
+    cv._m = { m: m, d: d, keys: keys, hasR: hasR, grp: lgrp };
+    if (!opt.noLeg) { var pl2 = place(m, d, C.lay); drawLeg(ctx, pl2.x, pl2.y, pl2.s, d, keys, hasR, lgrp); }
     ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fillRect(bx - 10, by - 40, lp + 20, 58); ctx.strokeStyle = '#111827'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(bx, by - 10); ctx.lineTo(bx, by); ctx.lineTo(bx + lp, by); ctx.lineTo(bx + lp, by - 10); ctx.stroke();
     ctx.fillStyle = '#111827'; ctx.font = '20px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText(L >= 1000 ? (L / 1000) + ' km' : L + ' m', bx + 4, by - 16);
     ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fillRect(ax - 28, ay - 78, 56, 100); ctx.fillStyle = '#111827'; ctx.beginPath(); ctx.moveTo(ax, ay - 66); ctx.lineTo(ax + 14, ay); ctx.lineTo(ax, ay - 14); ctx.lineTo(ax - 14, ay); ctx.closePath(); ctx.fill(); ctx.font = 'bold 22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('U', ax, ay + 18); ctx.textAlign = 'left';
@@ -252,6 +272,22 @@
         if (y + 60 + rh > H - 60) np();
         ctx.fillStyle = colOf(k); ctx.fillRect(40, y, 40, 30); ctx.strokeStyle = '#9CA3AF'; ctx.lineWidth = 2; ctx.strokeRect(40, y, 40, 30); ctx.fillStyle = '#111827'; ctx.font = 'bold 28px sans-serif'; ctx.textBaseline = 'alphabetic';
         ctx.fillText(nmOf(k) + '  -  ' + fmt(st.grp[k]) + ' ha  -  ' + L.length + ' blok' + (first ? '' : '  (lanjutan)'), 92, y + 26); y += 72; first = false;
+        while (i < L.length && y + rh <= H - 60) {
+          for (var c = 0; c < cols && i < L.length; c++, i++) {
+            var it = L[i], x = it[1], t = it[0] + '   ' + (x.rcn ? x.w.tgl.slice(5, 7) + '-' + D.abc(x.w.tgl) : dmy(x.w.tgl).slice(0, 5));
+            ctx.fillStyle = (Math.floor((y - 100) / rh) % 2) ? '#F9FAFB' : '#fff'; ctx.fillRect(40 + c * cw, y - 26, cw, rh); ctx.fillStyle = '#111827'; ctx.font = '23px sans-serif'; ctx.fillText(t, 48 + c * cw, y);
+          }
+          y += rh;
+        }
+        y += 18;
+      }
+    });
+    (sec.ek ? sec.ek.keys : []).forEach(function (k) {
+      var L = Object.keys(sec.ek.byK[k]).map(function (n) { return [n, { w: sec.ek.byK[k][n], rcn: sec.ek.byK[k][n].jenis === 'rcn' }]; }).sort(listCmp), i = 0, first = true;
+      while (i < L.length) {
+        if (y + 60 + rh > H - 60) np();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.lineWidth = 8; ctx.strokeStyle = '#fff'; ctx.strokeText('e', 60, y + 15); ctx.fillStyle = D.ekCol(k); ctx.fillText('e', 60, y + 15); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        ctx.fillStyle = '#111827'; ctx.font = 'bold 28px sans-serif'; ctx.fillText(D.ekName(k) + '  -  ' + fmt(sec.ek.ha[k]) + ' ha  -  ' + L.length + ' blok' + (first ? '' : '  (lanjutan)'), 92, y + 26); y += 72; first = false;
         while (i < L.length && y + rh <= H - 60) {
           for (var c = 0; c < cols && i < L.length; c++, i++) {
             var it = L[i], x = it[1], t = it[0] + '   ' + (x.rcn ? x.w.tgl.slice(5, 7) + '-' + D.abc(x.w.tgl) : dmy(x.w.tgl).slice(0, 5));

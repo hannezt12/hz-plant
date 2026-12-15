@@ -24,7 +24,7 @@ h2{margin:0;padding:12px 0 2px;font-size:12px;color:#4B5563}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .btn{height:46px;border:0;border-radius:23px;background:#111827;color:#fff;font-size:15px;font-weight:600;font-family:inherit}
 .btn.sec{background:#fff;color:#111827;border:1px solid #111827}
-#toast{position:absolute;left:20px;right:20px;bottom:90px;z-index:1000;background:#111827;color:#fff;padding:12px 14px;border-radius:10px;font-size:14px;text-align:center}
+#toast{position:absolute;left:20px;right:20px;top:76px;bottom:auto;z-index:1000;background:#111827;color:#fff;padding:12px 14px;border-radius:10px;font-size:14px;text-align:center}
 .lb{background:none!important;border:0!important;width:auto!important;height:auto!important;pointer-events:none}
 .lb span{display:block;transform:translate(-50%,-50%);font-size:11px;font-weight:600;color:#111827;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff;white-space:nowrap}
 #map.sat .lb span{color:#fff;text-shadow:0 0 3px #000,0 0 3px #000}
@@ -298,12 +298,14 @@ body.sat #fi.h{display:flex!important}body.sat #fi.h #fiB{display:none}
 
 .cpi{flex:1;height:42px;border:1px solid #D1D5DB;border-radius:8px;padding:0 10px;font-size:15px;min-width:0}
 
-#pkBar{position:fixed;left:8px;right:8px;top:66px;z-index:560;background:#FEF3C7;border:2px solid #F59E0B;border-radius:12px;padding:6px 10px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+#pkBar{position:fixed;left:8px;right:8px;bottom:12px;top:auto;z-index:560;background:#FEF3C7;border:2px solid #F59E0B;border-radius:12px;padding:6px 10px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 #pkBar .pkt{display:flex;justify-content:space-between;gap:8px;font-size:13px;align-items:center}#pkBar .pkt b{font-size:14px}
-#pkBar .pkb{display:flex;gap:8px;margin-top:6px}#pkBar .pkb button{flex:1;height:40px;border-radius:10px;border:1px solid #D97706;background:#fff;font-size:14px;font-weight:600}#pkBar .pkb .pri{background:#16A34A;border-color:#16A34A;color:#fff}
+#pkBar .pkb{display:flex;gap:8px;margin-top:6px}#pkBar .pkb .btn{flex:1}
 .pkr{display:flex;align-items:center;gap:6px;padding:10px 4px;border-bottom:1px solid #E5E7EB}.pkr .pkm{flex:1;min-width:0;font-size:14px}.pkr .pkd .kd{margin:0}.pkx{width:44px;height:44px;font-size:22px;flex:none}
 .pkp{position:fixed;right:12px;background:#fff;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.3);z-index:3000;display:flex;flex-direction:column;min-width:190px}.pkp button{height:46px;border:0;background:transparent;text-align:left;padding:0 16px;font-size:15px}.pkp button.rd{color:#DC2626}
 .by{color:#6B7280;font-size:11px}
 .skv{padding:6px 2px;font-size:14px;line-height:1.55}.skv .kd{margin:0 6px 0 0}
 
 .chps{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0}.chp{min-height:36px;padding:0 10px;border:1px solid #6B7280;border-radius:8px;background:#fff;color:#111827;font-size:13px;font-family:inherit}
+.hi.lo .nb{flex:1;min-width:0;text-align:left;border:0;background:transparent;font-size:13px;font-family:inherit;padding:8px 0;color:#111827}.hi.lo .btn.dng{height:36px;padding:0 14px;font-size:13px;flex:none}
+.ekd{display:inline-block;width:14px;height:14px;border-radius:7px;margin-right:8px;vertical-align:-2px;border:1px solid #6B7280}.ekp{display:flex;flex-wrap:wrap;gap:10px;padding:6px 0}.ekp button{width:40px;height:40px;border-radius:20px;border:2px solid #fff;box-shadow:0 0 0 1px #6B7280}.ekp button.on{box-shadow:0 0 0 3px #111827}

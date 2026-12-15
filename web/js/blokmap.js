@@ -76,6 +76,21 @@
     if (cross) for (k = x0; k < x1 + hh; k += sp) { ctx.moveTo(k, y1); ctx.lineTo(k - hh, y0); }
     ctx.stroke();
   }
+  // lencana Ekstra: huruf "e" berwarna dengan halo (gelap + putih) supaya terbaca di atas blok berwarna apa pun
+  function drawEk(vis, w, h) {
+    var D = HP.D, fo = HP.filt && HP.filt.ekOn && HP.filt.ekOn(), out = [], i, j;
+    for (i = 0; i < vis.length; i++) {
+      var it = vis[i], ks = fo ? HP.filt.ekFor(it.b.name) : D.ekOn(it.b.name); if (!ks.length) continue;
+      if (HP.filt && HP.filt.active() && !HP.filt.pass(it.b, HP.warna.get(it.b))) continue;
+      var a = map.latLngToContainerPoint([it.bb[0], it.bb[1]]), b = map.latLngToContainerPoint([it.bb[2], it.bb[3]]);
+      if (Math.abs(a.x - b.x) < 14 || Math.abs(a.y - b.y) < 22) continue;
+      var c = map.latLngToContainerPoint(it.c); if (c.x < 0 || c.y < 0 || c.x > w || c.y > h) continue;
+      for (j = 0; j < ks.length; j++) out.push([D.ekCol(ks[j]), c.x + (j - (ks.length - 1) / 2) * 15, c.y + 15]);
+    }
+    if (!out.length) return;
+    ctx.font = '800 19px Roboto, Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    out.forEach(function (o) { ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText('e', o[1], o[2]); ctx.lineWidth = 4; ctx.strokeStyle = '#fff'; ctx.strokeText('e', o[1], o[2]); ctx.fillStyle = o[0]; ctx.fillText('e', o[1], o[2]); });
+  }
   function drawColors(vis, w, h) {
     var set = HP.D.set, letters = [], i;
     ctx.lineJoin = 'round';
@@ -99,6 +114,7 @@
       ctx.font = '800 17px Roboto, Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.fillStyle = '#fff';
       letters.forEach(function (l) { ctx.strokeText(l[0], l[1], l[2]); ctx.fillText(l[0], l[1], l[2]); });
     }
+    drawEk(vis, w, h);
   }
   function draw() {
     if (!cv || !map) return;

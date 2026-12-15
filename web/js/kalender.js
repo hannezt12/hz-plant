@@ -20,7 +20,7 @@
     ws.forEach(function (w) {
       var nm = w.vendor || (w.cara === 'mekanis' ? 'Mekanis (tanpa vendor)' : w.cara === 'tanpa' ? 'Tanpa pekerja' : 'Tanpa mandor/vendor'), tp = w.vendor && w.cara === 'manual' ? (w.tipe === 'harian' ? 'Harian' : 'Vendor') : '', key = nm + '|' + tp;
       var g = m[key]; if (!g) { g = m[key] = { key: key, nama: nm, tipe: tp, tenaga: 0, ha: 0, blok: {}, works: [] }; o.push(g); }
-      g.works.push(w); if (w.cara === 'manual') g.tenaga += +w.tenaga || 0; w.blok.forEach(function (b) { g.ha += +b.ha || 0; g.blok[b.name] = w.kat; });
+      g.works.push(w); if (w.cara === 'manual') g.tenaga += +w.tenaga || 0; w.blok.forEach(function (b) { g.ha += +b.ha || 0; g.blok[b.name] = w.kat; }); if (!w.blok.length && w.ex && w.ex.sat !== 'm') g.ha += +w.ex.v || 0;
     });
     return o;
   }
@@ -80,8 +80,8 @@
       h += '<button class="kgh' + (op ? ' on' : '') + '" data-g="' + esc(g.key) + '"><span class="kgt"><b>' + esc(g.nama) + '</b><small>' + (g.tipe ? g.tipe + ' · ' : '') + (g.tenaga ? g.tenaga + ' orang · ' : '') + D.fmt(g.ha) + ' ha · ' + Object.keys(g.blok).length + ' blok</small></span><span class="kgc">' + HP.ic('chev', 22) + '</span></button>';
       if (!op) return;
       g.works.forEach(function (w) {
-        h += '<div class="kw2"><div class="kt"><i class="kd" style="background:' + D.set.stage[w.kat] + '"></i><b>' + esc(D.katName(w.kat)) + '</b> · ' + esc(D.caraName(w.cara)) + (w.sub ? ' · ' + esc(w.sub) : '') + (w.cara === 'manual' && w.tenaga ? ' · ' + w.tenaga + ' orang' : '') + '</div><div class="kb">' +
-          w.blok.map(function (b) { return '<button class="chip" data-we="' + w.id + '" data-bn="' + esc(b.name) + '"><b>' + esc(b.name) + '</b> ' + D.fmt(b.ha) + ' ha</button>'; }).join('') + '</div></div>';
+        h += '<div class="kw2"><div class="kt"><i class="kd" style="background:' + (D.set.stage[w.kat] || D.ekCol(w.kat)) + '"></i><b>' + esc(D.katName(w.kat)) + '</b> · ' + esc(D.caraName(w.cara)) + (w.sub ? ' · ' + esc(w.sub) : '') + (w.cara === 'manual' && w.tenaga ? ' · ' + w.tenaga + ' orang' : '') + '</div><div class="kb">' +
+          (w.blok.length ? w.blok.map(function (b) { return '<button class="chip" data-we="' + w.id + '" data-bn="' + esc(b.name) + '"><b>' + esc(b.name) + '</b> ' + D.fmt(b.ha) + ' ha</button>'; }).join('') : '<button class="chip" data-we="' + w.id + '" data-bn=""><b>' + esc(w.lok || 'tanpa blok') + '</b> ' + (w.ex ? D.fmt(w.ex.v) + (w.ex.sat === 'm' ? ' m' : ' ha') : '') + '</button>') + (w.lok && w.blok.length ? '<small class="muted"> ' + esc(w.lok) + '</small>' : '') + '</div></div>';
       });
       h += '<button class="btn sec kvp" data-vp="' + esc(g.key) + '">Lihat di peta</button>';
     });
