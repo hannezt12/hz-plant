@@ -1,4 +1,4 @@
-/* HZ Plant v0.10.1 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
+/* HZ Plant v0.10.2 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
 (function () {
   'use strict';
   function $(i) { return document.getElementById(i); }
@@ -9,7 +9,7 @@
   var HP = window.HP = window.HP || {}, db;
   HP.$ = $; HP.sheetOpen = false; HP.blocks = function () { return S.blocks; };
   HP.redraw = function () { if (HP.warna) HP.warna.build(); if (HP.filt) HP.filt.clear(); if (map) HP.blokmap.refresh(); };
-  HP.blok = { importObj: function (o, op) { return importObj(o, op); }, save: function () { return saveBlocks(); } };
+  HP.blok = { remove: function (b) { return removeBlock(b); }, importObj: function (o, op) { return importObj(o, op); }, save: function () { return saveBlocks(); } };
   HP.busy = function (on, title, msg, pct, onCancel) {
     var b = $('busy'); b.hidden = !on; if (!on) return;
     $('busyT').textContent = title || 'Memproses...'; $('busyM').textContent = msg || ''; $('busyBar').style.width = Math.round((pct || 0) * 100) + '%';
@@ -88,8 +88,8 @@
     return pab / m;
   }
   function matchPos(oldB, inc) {
-    var o = oldB.map(function (b) { return { pts: b.pts, bb: bb2(b.pts) }; }), x = inc.map(function (b) { return { pts: b.pts, bb: bb2(b.pts) }; }), cx = inc.map(function () { return []; }), co = oldB.map(function () { return []; }), r = [];
-    x.forEach(function (xi, i) { o.forEach(function (oj, j) { if (xi.bb[2] < oj.bb[0] || oj.bb[2] < xi.bb[0] || xi.bb[3] < oj.bb[1] || oj.bb[3] < xi.bb[1]) return; if (ovl(xi, oj) >= 0.7) { cx[i].push(j); co[j].push(i); } }); });
+    var o = oldB.map(function (b) { return { pts: b.pts, bb: bb2(b.pts), a: areaHa(b.pts) }; }), x = inc.map(function (b) { return { pts: b.pts, bb: bb2(b.pts), a: areaHa(b.pts) }; }), cx = inc.map(function () { return []; }), co = oldB.map(function () { return []; }), r = [];
+    x.forEach(function (xi, i) { o.forEach(function (oj, j) { if (xi.bb[2] < oj.bb[0] || oj.bb[2] < xi.bb[0] || xi.bb[3] < oj.bb[1] || oj.bb[3] < xi.bb[1]) return; var mx = Math.max(xi.a, oj.a); if (mx > 0 && Math.min(xi.a, oj.a) / mx < 0.6) return; /* luas beda > 40% = bukan blok yang sama */ if (ovl(xi, oj) >= 0.7) { cx[i].push(j); co[j].push(i); } }); });
     cx.forEach(function (l, i) { if (l.length === 1 && co[l[0]].length === 1) r.push([i, l[0]]); });
     return r;
   }
@@ -134,6 +134,21 @@
         if (!x || !x.name || !x.pts || x.pts.length < 3) { rej.push({ name: x && x.name ? String(x.name) : '(tanpa nama)', why: !x || !x.name ? 'tanpa nama' : 'titik kurang dari 3' }); return; }
         inc.push(x);
       });
+      if (!op.byName) {   // 1 blok = 1 poligon = 1 nama = 1 luas: nama ganda / poligon bertumpuk di dalam berkas ditolak (yang pertama dipakai)
+        var seen = {}, okx = [], bbs = [];
+        inc.forEach(function (x) {
+          var k = nk(x.name); if (seen[k]) { rej.push({ name: String(x.name), why: 'nama ganda di dalam berkas' }); return; }
+          var cur = { pts: x.pts, bb: bb2(x.pts) }, dup = null;
+          for (var q = 0; q < bbs.length && !dup; q++) { var o2 = bbs[q]; if (cur.bb[2] < o2.bb[0] || o2.bb[2] < cur.bb[0] || cur.bb[3] < o2.bb[1] || o2.bb[3] < cur.bb[1]) continue; if (ovl(cur, o2) >= 0.7) dup = okx[q]; }
+          if (dup) { rej.push({ name: String(x.name), why: 'poligon bertumpuk dengan ' + dup.name }); return; }
+          seen[k] = 1; okx.push(x); bbs.push(cur);
+        });
+        inc = okx;
+      }
+      var sync = !op.noLost && !op.byName;
+      if (sync && S.blocks.length >= 4 && inc.length < S.blocks.length * 0.5) {
+        return HP.dlg('Import ditolak', 'IMP', 'Menu \u203A Import blok (hztrip)', '<p>Berkas hanya memuat <b>' + inc.length + '</b> blok, sedangkan data punya <b>' + S.blocks.length + '</b>. Import blok menyamakan seluruh data (blok yang tidak ada di berkas dihapus), jadi berkas sebagian ditolak.</p><p>Untuk menambah atau mengganti sebagian blok, pakai <b>Tambah blok (GeoJSON)</b>.</p>', [{ t: 'Mengerti', v: 'no', c: 'pri' }]).then(function () { return false; });
+      }
       var pr = op.byName ? matchName(S.blocks, inc) : matchPos(S.blocks, inc), used = {}, byI = {};
       pr.forEach(function (p) { byI[p[0]] = S.blocks[p[1]]; used[p[1]] = 1; });
       inc.forEach(function (x, i) { if (byI[i]) upd.push([byI[i], x]); else add.push(x); });
@@ -147,18 +162,20 @@
       function names(a, f) { return esc(a.slice(0, 10).map(f).join(', ')) + (a.length > 10 ? ', …' : ''); }
       var h = '<p>Dicocokkan dengan posisi: <b>' + upd.length + '</b> blok (nama sama ' + same + ', ganti nama ' + ren.length + ')' + (ren.length ? '<br>Ganti nama, riwayat ikut: ' + names(ren, function (x) { return x; }) : '') + '</p>';
       h += '<p>Blok baru: <b>' + add.length + '</b>' + (add.length ? ' (' + names(add, function (x) { return x.name; }) + ')' : '') + '<br>Luas dari berkas: <b>' + withHa + '</b> dari ' + inc.length + ' blok' + (withHa < inc.length ? ' (sisanya memakai luas hitungan, ditandai ~)' : '') + '</p>';
+      var tum = []; if (!sync) add.forEach(function (x) { var cx2 = { pts: x.pts, bb: bb2(x.pts) }; S.blocks.forEach(function (b, j) { if (used[j]) return; var ob = { pts: b.pts, bb: bb2(b.pts) }; if (cx2.bb[2] < ob.bb[0] || ob.bb[2] < cx2.bb[0] || cx2.bb[3] < ob.bb[1] || ob.bb[3] < cx2.bb[1]) return; if (ovl(cx2, ob) >= 0.5) tum.push(String(x.name).trim() + ' \u2194 ' + b.name); }); });
+      if (tum.length) h += '<p class="warn">Bertumpuk dengan blok lama yang tidak diganti: ' + names(tum, function (x) { return x; }) + '. Hapus blok lama di Menu \u203A Cek blok bila salah.</p>';
+      if (rej.length) h += '<p class="warn">Ditolak: ' + rej.length + ' (lihat Cek blok).</p>';
       if (dupn.length) h += '<p class="warn">Nama sama dengan blok lama yang tidak cocok posisinya: ' + names(dupn, function (x) { return x; }) + '. Bila blok lama tidak dihapus, nama jadi ganda (lihat Cek blok).</p>';
       if (lost.length) {
-        h += '<p>Tidak ada padanan di berkas: <b>' + lost.length + '</b> blok (' + names(lost, function (x) { return x.name; }) + '). Catatan pekerjaannya: ' + recs + ' (tetap tersimpan, tampil di Riwayat tanpa blok).</p>';
-        if (S.blocks.length && lost.length > S.blocks.length * 0.5) h += '<p class="warn">Berkas ini memuat hanya sebagian blok? Bila ya, jangan hapus.</p>';
+        h += '<p>Tidak ada padanan di berkas, <b>dihapus dari peta</b>: <b>' + lost.length + '</b> blok (' + names(lost, function (x) { return x.name; }) + '). Catatan pekerjaannya: ' + recs + ' (tetap tersimpan, tampil di Riwayat tanpa blok).</p>';
       }
-      var btns = lost.length ? [{ t: 'Simpan saja', v: 'ok', c: 'pri' }, { t: 'Simpan dan hapus ' + lost.length + ' blok lama', v: 'del', c: 'dng' }, { t: 'Batal', v: 'no' }] : [{ t: 'Simpan', v: 'ok', c: 'pri' }, { t: 'Batal', v: 'no' }];
+      var btns = lost.length ? [{ t: 'Simpan dan hapus ' + lost.length + ' blok lama', v: 'del', c: 'dng' }, { t: 'Batal', v: 'no' }] : [{ t: 'Simpan', v: 'ok', c: 'pri' }, { t: 'Batal', v: 'no' }];
       var ask = (lost.length || ren.length || !op.quiet) ? HP.dlg('Ringkasan import blok', 'IMP', 'Menu › Import blok (hztrip)', h, btns) : Promise.resolve('ok');
       return ask.then(function (v) {
         if (v !== 'ok' && v !== 'del') return false;
         upd.forEach(function (p) { var o = p[0], x = p[1]; o.pts = x.pts; if (!op.byName) o.name = String(x.name).trim(); if (x.ha > 0 && !(op.byName && o.hs === 'hzt')) { o.ha = +(+x.ha).toFixed(2); o.hs = 'hzt'; } else if (o.hs !== 'pdf' && o.hs !== 'hzt') o.ha = +areaHa(x.pts).toFixed(2); });
         add.forEach(function (x) { var pd = x.ha > 0; S.blocks.push({ name: String(x.name).trim(), pts: x.pts, ha: pd ? +(+x.ha).toFixed(2) : +areaHa(x.pts).toFixed(2), hs: pd ? 'hzt' : '', st: '', bln: '' }); });
-        if (v === 'del') { var gone = {}; lost.forEach(function (x) { gone[x.name] = 1; }); S.blocks = S.blocks.filter(function (x) { return !gone[x.name] || upd.some(function (p) { return p[0] === x; }); }); }
+        if (v === 'del') S.blocks = S.blocks.filter(function (x) { return lost.indexOf(x) < 0; });
         if (d.master && d.master.pts && d.master.pts.length >= 3) S.master = { name: d.master.name || 'Master', pts: d.master.pts };
         S.blocks.sort(nat); var znames = add.map(function (x) { return String(x.name).trim(); }).concat(upd.map(function (u) { return u[0].name; }));
         HP.D.logAdd('Import blok', add.length + ' baru, ' + upd.length + ' dicocokkan' + (ren.length ? ', ganti nama: ' + ren.slice(0, 12).join('; ') : '') + (v === 'del' ? ', ' + lost.length + ' blok lama dihapus (' + recs + ' catatan tetap tersimpan)' : '') + ' · sumber ' + (d.app || 'berkas'), add.map(function (x) { return x.name; }).concat(v === 'del' ? lost.map(function (x) { return x.name; }) : []).slice(0, 80));
@@ -167,6 +184,14 @@
         return pre.then(saveBlocks).then(function () { drawAll(!op.zoom); HP.warna.build(); refreshLost(); if (op.zoom && znames.length) { var zb = S.blocks.filter(function (x) { return x.name === znames[0]; })[0]; if (zb) HP.blokmap.flash(zb); } toast(add.length + ' blok baru' + (upd.length ? ', ' + upd.length + ' dicocokkan' : '') + (ren.length ? ', ' + ren.length + ' ganti nama' : '') + (v === 'del' ? ', ' + lost.length + ' dihapus' : '')); return true; });
       });
     });
+  }
+  // hapus satu blok (poligon, nama, luas); riwayat pekerjaan, survei, status, kolase tetap tersimpan (tampil di Riwayat tanpa blok)
+  function removeBlock(b) {
+    var i = S.blocks.indexOf(b); if (i < 0) return Promise.resolve(false);
+    var n = b.name, w = HP.D.worksOf ? HP.D.worksOf(n).length : 0;
+    S.blocks.splice(i, 1);
+    HP.D.logAdd('Hapus blok', n + ' dihapus dari peta (' + w + ' catatan tetap tersimpan)', [n]);
+    return saveBlocks().then(function () { if (HP.sheetBlock === b) closeSheet(); drawAll(false); HP.warna.build(); refreshLost(); toast('Blok ' + n + ' dihapus, riwayat tetap'); return true; });
   }
   function importFiles(files, op) {
     var chain = Promise.resolve();
