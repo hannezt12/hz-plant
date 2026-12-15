@@ -73,9 +73,9 @@
     var d = dups(), c = D.cek || {};
     return { dups: d, orphans: Object.keys(names).length, rej: (c.rejected || []).length, pdfOnly: (c.pdfOnly || []).length, noArea: HP.blocks().filter(function (b) { return b.hs !== 'pdf' && b.hs !== 'hzt'; }).length, total: d.length + Object.keys(names).length + ((c.bentrok || []).length ? 1 : 0) + (c.rejected || []).length + (c.pdfOnly || []).length };
   }
-  function openCek() {
-    var pb = shell('Cek blok', 'CEK', 'Menu \u203A Cek blok'), st = stats(), c = D.cek || {}, h = '<div class="muted">Nama dan bentuk blok diperbaiki di HZ Trip, lalu impor ulang. Blok yang tidak ikut diperbarui bisa dihapus satu per satu di bawah; riwayatnya tetap tersimpan.</div>';
-    h += '<div class="gh">Hapus blok (' + HP.blocks().length + ')</div><input type="search" id="ckQ" class="inp" placeholder="Cari nomor blok" autocomplete="off"><div id="ckL"></div>';
+  function openCek(q0) {
+    var pb = shell('Cek blok', 'CEK', 'Menu \u203A Cek blok', '<button class="ab ghost" data-rf="1" aria-label="Refresh">' + HP.ic('sync') + '</button>'), st = stats(), c = D.cek || {}, h = '<div class="muted">Nama dan bentuk blok diperbaiki di HZ Trip, lalu impor ulang. Blok yang tidak ikut diperbarui bisa dihapus satu per satu di bawah; riwayatnya tetap tersimpan.</div>';
+    h += '<div class="gh">Hapus blok (' + HP.blocks().length + ')</div><input type="search" id="ckQ" class="inp" placeholder="Ketik nomor blok untuk mencari" autocomplete="off"><div id="ckL"></div>';
     var bt = c.bentrok || [];
     if (bt.length) { h += '<div class="gh">Bentrok hasil gabung (' + bt.length + ')</div><div class="muted">Catatan berbeda untuk blok, tahap, jenis, dan tanggal yang sama; keduanya tetap tersimpan. Periksa di riwayat blok, hapus yang salah.</div>'; bt.forEach(function (x) { h += '<div class="hi lo"><span>' + esc(x.blok) + ' \u00B7 ' + esc(D.katName(x.kat)) + ' \u00B7 ' + (x.jenis === 'rcn' ? 'Rencana' : 'Dikerjakan') + ' \u00B7 ' + D.dmy(x.tgl) + ' \u00B7 dari ' + esc(x.dari) + '</span></div>'; }); h += '<button class="btn sec" data-bc="1">Kosongkan daftar bentrok</button>'; }
     h += '<div class="gh">Nama ganda (' + st.dups.length + ')</div>';
@@ -95,22 +95,27 @@
     h += '<div class="gh">Ada di PDF, tidak ada di data (' + st.pdfOnly + ')</div>' + (st.pdfOnly ? '<div class="ck">' + esc(c.pdfOnly.join(', ')) + '</div>' : '<div class="muted">Tidak ada, atau belum dicek. Jalankan Menu \u203A Peta PDF \u203A Ambil luas dari PDF.</div>');
     h += '<div class="gh">Ditolak saat impor terakhir (' + st.rej + ')</div>' + (st.rej ? c.rejected.map(function (r) { return '<div class="hi lo"><span>' + esc(r.name) + ' \u00B7 ' + esc(r.why) + '</span></div>'; }).join('') : '<div class="muted">Tidak ada.</div>');
     var na = HP.blocks().filter(function (b) { return b.hs !== 'pdf' && b.hs !== 'hzt'; });
-    h += '<div class="gh">Tanpa luas dari PDF (' + na.length + ')</div>' + (na.length ? '<div class="ck">' + esc(na.slice(0, 60).map(function (b) { return b.name; }).join(', ')) + (na.length > 60 ? ', \u2026' : '') + '</div>' : '<div class="muted">Semua blok memakai luas PDF.</div>');
+    h += '<div class="gh">Tanpa luas dari PDF (' + na.length + ')</div>' + (na.length ? '<div class="muted">Ketuk nomor untuk membuka blok di peta.</div><div class="chps">' + na.map(function (b) { return '<button class="chp" data-nb="' + HP.blocks().indexOf(b) + '">' + esc(b.name) + '</button>'; }).join('') + '</div>' : '<div class="muted">Semua blok memakai luas PDF.</div>');
     pb.innerHTML = h;
     function delList() {
       var q = (pb.querySelector('#ckQ').value || '').replace(/\s+/g, '').toUpperCase(), all = HP.blocks(), r = all.filter(function (b) { return !q || String(b.name).replace(/\s+/g, '').toUpperCase().indexOf(q) >= 0; }), L = pb.querySelector('#ckL');
+      if (!q) { L.innerHTML = ''; return; }
       var m = r.slice(0, 30).map(function (b) { var i = all.indexOf(b); return '<div class="hi lo"><span>' + esc(b.name) + ' \u00B7 ' + HP.fmtHa(b) + ' ha \u00B7 ' + D.worksOf(b.name).length + ' catatan</span><button class="btn dng" data-d="' + i + '">Hapus</button></div>'; }).join('');
       L.innerHTML = m || '<div class="muted">Tidak ada blok yang cocok.</div>';
       if (r.length > 30) L.innerHTML += '<div class="muted">Menampilkan 30 dari ' + r.length + '. Ketik lebih lengkap untuk mempersempit.</div>';
     }
     delList(); pb.querySelector('#ckQ').oninput = delList;
+    root.querySelector('[data-rf]').onclick = function () { openCek(pb.querySelector('#ckQ').value); HP.toast('Daftar diperbarui'); };
+    if (q0) { pb.querySelector('#ckQ').value = q0; delList(); }
     pb.onclick = function (e) {
+      var nb = e.target.closest && e.target.closest('[data-nb]');
+      if (nb) { var bn = HP.blocks()[+nb.getAttribute('data-nb')]; if (!bn) return; close(); HP.blokmap.flash(bn); HP.openSheet(bn); return; }
       var dl = e.target.closest && e.target.closest('[data-d]');
       if (dl) {
         var b = HP.blocks()[+dl.getAttribute('data-d')]; if (!b) return;
         if (HP.hanz && HP.hanz.isOpen && HP.hanz.isOpen()) { HP.toast('Keluar dari Peta periksa dahulu'); return; }
         var n = D.worksOf(b.name).length;
-        HP.dlg('Hapus blok ' + b.name + '?', 'CEK.DEL', 'Menu \u203A Cek blok \u203A Hapus blok', '<p>Blok <b>' + esc(b.name) + '</b> (' + HP.fmtHa(b) + ' ha) dihapus dari peta. Riwayat (' + n + ' catatan pekerjaan, survei, status, kolase) <b>tetap tersimpan</b> di Riwayat tanpa blok.</p>', [{ t: 'Hapus blok', v: 'ok', c: 'dng' }, { t: 'Batal', v: 'no' }]).then(function (v) { if (v === 'ok') HP.blok.remove(b).then(function () { openCek(); var q = pb.querySelector('#ckQ'); }); });
+        HP.dlg('Hapus blok ' + b.name + '?', 'CEK.DEL', 'Menu \u203A Cek blok \u203A Hapus blok', '<p>Blok <b>' + esc(b.name) + '</b> (' + HP.fmtHa(b) + ' ha) dihapus dari peta. Riwayat (' + n + ' catatan pekerjaan, survei, status, kolase) <b>tetap tersimpan</b> di Riwayat tanpa blok.</p>', [{ t: 'Hapus blok', v: 'ok', c: 'dng' }, { t: 'Batal', v: 'no' }]).then(function (v) { if (v === 'ok') HP.blok.remove(b).then(function () { openCek(); }); });
         return;
       }
       var bc = e.target.closest && e.target.closest('[data-bc]'); if (bc) { D.cek.bentrok = []; D.saveCek(); openCek(); return; }
