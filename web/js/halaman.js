@@ -39,17 +39,49 @@
     draw();
   }
 
-  // ---------- riwayat tanpa blok ----------
+  // ---------- riwayat tanpa blok: lihat, buka catatan, pindahkan ke blok yang ada ----------
+  function pickBlock(title, done) {   // pilih blok tujuan: ketik nomor, daftar muncul, ketuk
+    var o = document.createElement('div'); o.className = 'cfm bpf lp'; o.style.zIndex = 1500; document.body.appendChild(o);
+    o.innerHTML = '<div><div class="ph phr"><h3>' + esc(title) + '</h3><button class="ab ghost" data-x="1" aria-label="Tutup">' + HP.ic('close') + '</button></div><div class="pb"><input type="search" id="ptQ" placeholder="Ketik nomor blok tujuan" autocomplete="off" autocapitalize="characters"><div id="ptL"></div></div></div>';
+    function list() {
+      var q = nk(o.querySelector('#ptQ').value), all = HP.blocks(), L = o.querySelector('#ptL'); if (!q) { L.innerHTML = '<div class="muted">Ketik nomor blok untuk mencari.</div>'; return; }
+      var r = all.filter(function (b) { return nk(b.name).indexOf(q) >= 0; }).slice(0, 30);
+      L.innerHTML = r.length ? r.map(function (b) { return '<button class="hi lo nb" data-t="' + all.indexOf(b) + '">' + esc(b.name) + ' \u00B7 ' + HP.fmtHa(b) + ' ha \u00B7 ' + D.worksOf(b.name).length + ' catatan</button>'; }).join('') : '<div class="muted">Tidak ada blok yang cocok.</div>';
+    }
+    list(); o.querySelector('#ptQ').oninput = list; setTimeout(function () { o.querySelector('#ptQ').focus(); }, 80);
+    o.onclick = function (e) {
+      var b = e.target.closest && e.target.closest('button'); if (e.target === o || (b && b.getAttribute('data-x'))) { o.remove(); return; }
+      if (b && b.getAttribute('data-t') != null) { var blk = HP.blocks()[+b.getAttribute('data-t')]; o.remove(); if (blk) done(blk); }
+    };
+  }
+  function moveOne(w, from, to) {   // satu catatan pekerjaan: blok lama diganti blok tujuan (bila sudah ada di catatan yang sama, entri lama dibuang)
+    var dup = w.blok.some(function (x) { return x.name === to; });
+    w.blok = w.blok.filter(function (x) { return !(dup && x.name === from); }); w.blok.forEach(function (x) { if (x.name === from) x.name = to; });
+    D.logAdd('Pindah riwayat', 'Catatan ' + D.wsum(w) + ': blok ' + from + ' dipindah ke ' + to, [from, to]);
+    return D.saveWorks();
+  }
   function openLost() {
     var r = D.orphans(HP.blocks().map(function (b) { return b.name; }));
-    var pb = shell('Riwayat tanpa blok', 'HIL', 'Peta › Riwayat tanpa blok');
-    var h = '<div class="muted">Catatan pekerjaan yang bloknya sudah tidak ada di data blok (misalnya blok dipecah). Hanya untuk dilihat.</div>', last = '';
+    var pb = shell('Riwayat tanpa blok', 'HIL', 'Menu \u203A Riwayat tanpa blok');
+    var h = '<div class="muted">Catatan yang bloknya sudah tidak ada di data. Ketuk catatan untuk membukanya. Pindahkan ke blok yang benar dengan tombol Pindah; catatan ikut ke blok itu. Riwayat tidak pernah dihapus otomatis.</div>', last = '', byN = {};
     if (!r.length) h += '<div class="muted" style="padding:10px">Tidak ada.</div>';
-    r.forEach(function (x) {
-      if (x.b.name !== last) { last = x.b.name; h += '<div class="gh">' + esc(last) + '</div>'; }
-      h += '<div class="hi lo"><span>' + D.dmy(x.w.tgl) + ' · ' + esc(D.katName(x.w.kat)) + ' · ' + D.caraName(x.w.cara) + ' · ' + (x.w.jenis === 'rcn' ? 'Rencana' : 'Dikerjakan') + ' · ' + D.fmt(x.b.ha) + ' ha</span></div>';
+    r.forEach(function (x) { (byN[x.b.name] = byN[x.b.name] || []).push(x); });
+    Object.keys(byN).forEach(function (n) {
+      h += '<div class="gh">' + esc(n) + ' <small>(' + byN[n].length + ' catatan)</small></div><button class="btn sec lmv" data-ma="' + esc(n) + '">Pindah semua riwayat ' + esc(n) + ' ke blok lain</button>';
+      byN[n].forEach(function (x, i) {
+        h += '<div class="hi lo"><button class="nb" data-we="' + x.w.id + '" data-bn="' + esc(n) + '">' + D.dmy(x.w.tgl) + ' \u00B7 ' + esc(D.katName(x.w.kat)) + ' \u00B7 ' + D.caraName(x.w.cara) + ' \u00B7 ' + (x.w.jenis === 'rcn' ? 'Rencana' : 'Dikerjakan') + ' \u00B7 ' + D.fmt(x.b.ha) + ' ha</button><button class="btn sec" data-m1="' + x.w.id + '|' + esc(n) + '">Pindah</button></div>';
+      });
     });
     pb.innerHTML = h;
+    pb.onclick = function (e) {
+      var t = e.target.closest && e.target.closest('button'); if (!t) return;
+      var ma = t.getAttribute('data-ma'), m1 = t.getAttribute('data-m1'), we = t.getAttribute('data-we');
+      if (we) { HP.input.edit(we, t.getAttribute('data-bn')); return; }
+      if (ma) pickBlock('Pindah riwayat ' + ma + ' ke blok', function (blk) {
+        HP.dlg('Pindah riwayat?', 'HIL.MV', 'Menu \u203A Riwayat tanpa blok \u203A Pindah', '<p>Semua riwayat blok <b>' + esc(ma) + '</b> (pekerjaan, survei, status, kolase) pindah ke blok <b>' + esc(blk.name) + '</b>. Bila blok itu sudah punya riwayat, keduanya digabung.</p>', [{ t: 'Pindahkan', v: 'ok', c: 'pri' }, { t: 'Batal', v: 'no' }]).then(function (v) { if (v === 'ok') HP.blok.moveAll(ma, blk.name).then(function () { HP.toast('Riwayat dipindah ke ' + blk.name); openLost(); }); });
+      });
+      if (m1) { var a = m1.split('|'), w = D.findWork(a[0]); if (w) pickBlock('Pindah catatan ' + a[1] + ' ke blok', function (blk) { moveOne(w, a[1], blk.name).then(function () { HP.warna.build(); HP.refreshLost(); if (HP.redraw) HP.redraw(); HP.toast('Catatan dipindah ke ' + blk.name); openLost(); }); }); }
+    };
   }
 
   // ---------- cek blok: nama ganda, riwayat tanpa blok, ada di PDF tak ada di data, ditolak saat impor, tanpa luas PDF ----------
@@ -72,7 +104,7 @@
   function stats() {
     var names = {}; D.orphans(HP.blocks().map(function (b) { return b.name; })).forEach(function (x) { names[x.b.name] = 1; });
     var d = dups(), c = D.cek || {};
-    return { dups: d, orphans: Object.keys(names).length, rej: (c.rejected || []).length, pdfOnly: pdfLeft().length, noArea: HP.blocks().filter(function (b) { return b.hs !== 'pdf' && b.hs !== 'hzt'; }).length, total: d.length + Object.keys(names).length + ((c.bentrok || []).length ? 1 : 0) + (c.rejected || []).length + (c.pdfOnly || []).length };
+    return { dups: d, orphans: Object.keys(names).length, rej: (c.rejected || []).length, pdfOnly: pdfLeft().length, noArea: HP.blocks().filter(function (b) { return b.hs !== 'pdf' && b.hs !== 'hzt'; }).length, total: d.length + ((c.bentrok || []).length ? 1 : 0) + pdfLeft().length };
   }
   function openCek(q0) {
     var pb = shell('Cek blok', 'CEK', 'Menu \u203A Cek blok', '<button class="ab ghost" data-rf="1" aria-label="Refresh">' + HP.ic('sync') + '</button>'), st = stats(), c = D.cek || {}, h = '<div class="muted">Nama dan bentuk blok diperbaiki di HZ Trip, lalu impor ulang. Blok yang tidak ikut diperbarui bisa dihapus satu per satu di bawah; riwayatnya tetap tersimpan.</div>';
@@ -87,7 +119,7 @@
       h += '</div>';
     });
     var orp = D.orphans(HP.blocks().map(function (b) { return b.name; })), last = '';
-    h += '<div class="gh">Riwayat tanpa blok (' + st.orphans + ' blok, ' + orp.length + ' catatan)</div>';
+    h += '<div class="gh">Riwayat tanpa blok (' + st.orphans + ' blok, ' + orp.length + ' catatan)</div>' + (orp.length ? '<button class="btn sec lmv" data-ol="1">Buka dan pindahkan ke blok lain</button>' : '');
     if (!orp.length) h += '<div class="muted">Tidak ada.</div>';
     orp.forEach(function (x) {
       if (x.b.name !== last) { last = x.b.name; h += '<div class="ck"><b>' + esc(last) + '</b></div>'; }
@@ -109,6 +141,7 @@
     root.querySelector('[data-rf]').onclick = function () { openCek(pb.querySelector('#ckQ').value); HP.toast('Daftar diperbarui'); };
     if (q0) { pb.querySelector('#ckQ').value = q0; delList(); }
     pb.onclick = function (e) {
+      if (e.target.closest && e.target.closest('[data-ol]')) { openLost(); return; }
       var nb = e.target.closest && e.target.closest('[data-nb]');
       if (nb) { var bn = HP.blocks()[+nb.getAttribute('data-nb')]; if (!bn) return; close(); HP.blokmap.flash(bn); HP.openSheet(bn); return; }
       var dl = e.target.closest && e.target.closest('[data-d]');

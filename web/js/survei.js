@@ -1,7 +1,7 @@
 /* HZ Plant - form Survei (Post 1-3): Berhasil | Ulang; blok banyak, tiap blok memakai tahap Post terakhirnya */
 (function () {
   'use strict';
-  var HP = window.HP = window.HP || {}, D = HP.D, F, root, editing = null, picking = false;
+  var HP = window.HP = window.HP || {}, D = HP.D, F, root, editing = null, picking = false, sq = '';
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function today() { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   function katOf(n) { var A = HP.warna.info(n); return A && A.S >= 2 ? HP.warna.STG[A.S] : null; }
@@ -12,6 +12,20 @@
     return '<select data-f="sebab">' + o + '<option value="__new">+ Tambah baru...</option></select>';
   }
   function area() { var n = editing ? editing.blok : (F.blok.length === 1 ? F.blok[0] : null); var b = n && HP.blocks().filter(function (x) { return x.name === n; })[0]; return b ? +b.ha || 0 : 0; }
+  // blok yang waktunya survei (Post 1-3, masuk jendela survei dan belum disurvei): urut tahap, lalu yang paling lama dikerjakan
+  function dueList() {
+    var q = sq.replace(/\s+/g, '').toUpperCase(), r = [];
+    HP.blocks().forEach(function (b) { var st = HP.warna.get(b); if (!st || !st.need) return; if (q && b.name.replace(/\s+/g, '').toUpperCase().indexOf(q) < 0) return; var A = st.A; r.push({ n: b.name, S: A.S, d: A.days }); });
+    r.sort(function (a, b) { return a.S - b.S || b.d - a.d || (a.n < b.n ? -1 : 1); });
+    return r;
+  }
+  function dueHtml() {
+    var all = (function () { var n = 0; HP.blocks().forEach(function (b) { var st = HP.warna.get(b); if (st && st.need) n++; }); return n; })(), r = dueList(), h = '<div class="gh">Waktunya survei (' + all + ')</div>';
+    if (!all) return h + '<div class="muted">Belum ada blok yang waktunya survei.</div>';
+    h += '<div class="svl">' + r.map(function (x, i) { var on = F.blok.indexOf(x.n) >= 0; return '<button class="chp' + (on ? ' on' : '') + '" data-dn="' + i + '">' + esc(x.n) + '<small>' + esc(D.katName(HP.warna.STG[x.S])) + ' \u00B7 ' + x.d + ' hari</small></button>'; }).join('') + '</div>';
+    h += '<div class="g2"><button class="btn sec" data-da="1">Pilih semua' + (sq ? ' (hasil cari)' : '') + '</button><button class="btn sec" data-dc="1">Kosongkan pilihan</button></div>';
+    return h;
+  }
   function view() {
     var u = F.hasil === 'ulang';
     var ttl = (editing ? HP.ttl('b', 'Ubah survei', 'SRV.UBH', 'Peta › Blok ' + editing.blok + ' › Ubah survei') : HP.ttl('b', 'Survei', 'SRV', 'Survei')).replace('<b ', '<h3 ').replace('</b>', '</h3>');
@@ -21,7 +35,7 @@
     if (u) h += '<label>Penyebab' + sebabSel() + '</label>';
     if (editing) h += '<div class="chip"><b>' + esc(editing.blok) + '</b><span class="muted" style="flex:1;padding-left:8px">' + esc(D.katName(editing.kat)) + '</span></div>';
     else {
-      h += '<div class="bl"><label>Blok<input id="iBl" placeholder="Ketik nomor blok" autocomplete="off" autocapitalize="characters"></label><div id="iSg"></div><button class="btn sec" data-pick="1">Pilih di peta</button>';
+      h += '<div class="bl"><label>Blok<input id="iBl" placeholder="Ketik nomor blok" autocomplete="off" autocapitalize="characters" value="' + esc(sq) + '"></label><div id="iSg"></div><div id="svD">' + dueHtml() + '</div><button class="btn sec" data-pick="1">Pilih di peta</button>';
       F.blok.forEach(function (n, i) { var k = katOf(n); h += '<div class="chip"><b>' + esc(n) + '</b><span class="muted" style="flex:1;padding-left:8px">' + (k ? D.katName(k) : 'belum Post 1-3') + '</span><button class="x" data-bx="' + i + '" aria-label="Hapus">' + HP.ic('close') + '</button></div>'; });
       h += '<div class="muted">' + F.blok.length + ' blok dipilih. Survei dicatat pada tahap Post terakhir tiap blok.</div></div>';
     }
@@ -38,7 +52,7 @@
   }
   function toggle(n) { var i = F.blok.indexOf(n); if (i >= 0) F.blok.splice(i, 1); else F.blok.push(n); }
   function onInput(e) {
-    var t = e.target; if (t.id === 'iBl') { sug(); return; }
+    var t = e.target; if (t.id === 'iBl') { sq = t.value; sug(); var dv = document.getElementById('svD'); if (dv) dv.innerHTML = dueHtml(); return; }
     if (t.id === 'sHa') { var a = area(), v = parseFloat(String(t.value).replace(',', '.')); if (a && v > 0) { var p = Math.max(1, Math.min(99, Math.round(v / a * 100))); F.pct = String(p); document.getElementById('sPct').value = F.pct; } return; }
     if (t.id === 'sPct') { t.value = t.value.replace(/\D/g, '').slice(0, 2); F.pct = t.value; var a2 = area(), h2 = document.getElementById('sHa'); if (a2 && h2 && +t.value) h2.value = String(Math.round(+t.value / a2 * 100) / 100); return; }
     var f = t.getAttribute('data-f'); if (!f) return;
@@ -54,6 +68,9 @@
     var g = function (n) { return t.getAttribute(n); };
     if (g('data-h')) { F.hasil = g('data-h'); render(); return; }
     if (g('data-bx') != null) { F.blok.splice(+g('data-bx'), 1); render(); return; }
+    if (g('data-dn') != null) { var dx = dueList()[+g('data-dn')]; if (dx) toggle(dx.n); render(); return; }
+    if (g('data-da')) { dueList().forEach(function (x) { if (F.blok.indexOf(x.n) < 0) F.blok.push(x.n); }); render(); return; }
+    if (g('data-dc')) { dueList().forEach(function (x) { var k = F.blok.indexOf(x.n); if (k >= 0) F.blok.splice(k, 1); }); render(); return; }
     if (g('data-s') != null) { var r = document.getElementById('iSg')._r[+g('data-s')]; if (r) { toggle(r.b.name); render(); } return; }
     if (g('data-pick')) { pick(); return; }
     if (g('data-close')) { close(); return; }

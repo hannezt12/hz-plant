@@ -1,4 +1,4 @@
-/* HZ Plant v0.10.4 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
+/* HZ Plant v0.10.5 - tahap 1: impor blok (.hzblok) + peta GeoPDF (dipasang otomatis dari koordinat tertanam, seperti My Trip), mode Peta dan Satelit */
 (function () {
   'use strict';
   function $(i) { return document.getElementById(i); }
@@ -9,7 +9,7 @@
   var HP = window.HP = window.HP || {}, db;
   HP.$ = $; HP.sheetOpen = false; HP.blocks = function () { return S.blocks; };
   HP.redraw = function () { if (HP.warna) HP.warna.build(); if (HP.filt) HP.filt.clear(); if (map) HP.blokmap.refresh(); };
-  HP.blok = { remove: function (b) { return removeBlock(b); }, importObj: function (o, op) { return importObj(o, op); }, save: function () { return saveBlocks(); } };
+  HP.blok = { moveAll: function (from, to) { return moveAll(from, to); }, remove: function (b) { return removeBlock(b); }, importObj: function (o, op) { return importObj(o, op); }, save: function () { return saveBlocks(); } };
   HP.busy = function (on, title, msg, pct, onCancel) {
     var b = $('busy'); b.hidden = !on; if (!on) return;
     $('busyT').textContent = title || 'Memproses...'; $('busyM').textContent = msg || ''; $('busyBar').style.width = Math.round((pct || 0) * 100) + '%';
@@ -193,6 +193,11 @@
     HP.D.logAdd('Hapus blok', n + ' dihapus dari peta (' + w + ' catatan tetap tersimpan)', [n]);
     return saveBlocks().then(function () { if (HP.sheetBlock === b) closeSheet(); drawAll(false); HP.warna.build(); refreshLost(); toast('Blok ' + n + ' dihapus, riwayat tetap'); return true; });
   }
+  // pindahkan SEMUA riwayat (pekerjaan, survei, status, kolase, log) dari nama blok lama (tanpa blok) ke blok yang ada
+  function moveAll(from, to) {
+    var rm = {}; rm[from] = to;
+    return renameRecords(rm).then(function () { HP.D.logAdd('Pindah riwayat', 'Riwayat blok ' + from + ' dipindah ke blok ' + to, [from, to]); HP.warna.build(); refreshLost(); if (HP.redraw) HP.redraw(); });
+  }
   function importFiles(files, op) {
     var chain = Promise.resolve();
     Array.prototype.forEach.call(files, function (f) {
@@ -322,7 +327,8 @@
   function badges() {
     var n = 0; S.blocks.forEach(function (b) { var st = HP.warna.get(b); if (st && st.need) n++; }); var c = HP.halaman ? HP.halaman.count() : 0;
     function bd(id, v) { var e = $(id); if (!e) return; e.hidden = !v; e.textContent = v > 99 ? '99+' : v; }
-    bd('bdSrv', n); bd('bdCek', c); bd('bdDat', c); bd('bdPk', HP.hanz ? HP.hanz.pending() : 0);
+    var on = {}; HP.D.orphans(S.blocks.map(function (b) { return b.name; })).forEach(function (x) { on[x.b.name] = 1; });
+    bd('bdLost', Object.keys(on).length); bd('bdSrv', n); bd('bdCek', c); bd('bdDat', c); bd('bdPk', HP.hanz ? HP.hanz.pending() : 0);
   }
   function drawer(on) { if (on) { badges(); if (HP.filt) HP.filt.close(); if (!$('sheet').hidden) closeSheet(); } $('drawer').hidden = !on; $('scrim').hidden = !on; }
   var lastBack = 0, addMode = false;
@@ -363,6 +369,7 @@
     $('mLog').onclick = function () { drawer(false); HP.halaman.log(); };
     $('bLost').onclick = function () { HP.halaman.cek(); };
     $('mCek').onclick = function () { drawer(false); HP.halaman.cek(); };
+    $('mLost').onclick = function () { drawer(false); HP.halaman.lost(); };
     $('mPk').onclick = function () { drawer(false); HP.hanz.list(); };
     $('mKrm').onclick = function () { drawer(false); HP.hanz.send(); };
     $('mIdn').onclick = function () { drawer(false); HP.id.edit(); };
