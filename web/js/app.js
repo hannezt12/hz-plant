@@ -370,6 +370,7 @@
     $('bLost').onclick = function () { HP.halaman.cek(); };
     $('mCek').onclick = function () { drawer(false); HP.halaman.cek(); };
     $('mLost').onclick = function () { drawer(false); HP.halaman.lost(); };
+    $('mPrf').onclick = function () { drawer(false); HP.perf.open(); };
     $('mPk').onclick = function () { drawer(false); HP.hanz.list(); };
     $('mKrm').onclick = function () { drawer(false); HP.hanz.send(); };
     $('mIdn').onclick = function () { drawer(false); HP.id.edit(); };

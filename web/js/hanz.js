@@ -124,7 +124,7 @@
   }
   function showBar() {
     hideBar(); bar = document.createElement('div'); bar.id = 'pkBar';
-    bar.innerHTML = '<div class="pkt"><b>PETA PERIKSA</b><span>' + esc(cur.from.n) + ' · ' + cur.works.length + ' pekerjaan · ' + dot(cur.st || '') + '</span></div><div class="pkb"><button class="btn sec" data-a="sum">Sumber</button><button class="btn" data-a="mrg">Gabungkan</button><button class="btn sec" data-a="x">Tutup</button></div>';
+    bar.innerHTML = '<div class="pkt"><b>PETA PERIKSA</b><span>' + esc(cur.from.n) + ' · ' + cur.works.length + ' pekerjaan · ' + dot(cur.st || '') + '</span></div><div class="pkq"><button class="btn sec" data-a="sum">Sumber</button><button class="btn" data-a="mrg">Gabungkan</button><button class="btn sec" data-a="x">Tutup</button></div>';
     document.body.appendChild(bar);
     ID.trust(cur.from).then(function (t) { cur.st = t.st; if (bar) bar.querySelector('.pkt span').innerHTML = esc(cur.from.n) + ' · ' + cur.works.length + ' pekerjaan · ' + dot(t.st) + esc(TXT[t.st]); });
     bar.onclick = function (e) { var b = e.target.closest && e.target.closest('button'); if (!b) return; var a = b.getAttribute('data-a'); if (a === 'x') leave(); else if (a === 'sum') sumber(cur); else if (a === 'mrg') merge(cur); };
@@ -159,7 +159,18 @@
       .then(function () { return ID.accept(f.from); })
       .then(function () { return Promise.all([D.saveWorks(), D.saveSurv(), D.saveLists(), D.saveCek(), saveInbox()]); })
       .then(function () { return D.logAdd('Gabung berkas', f.from.n + ' (NIP ' + f.from.p + ' · ID ' + f.from.i + '): ' + add + ' baru, ' + upd + ' diperbarui, ' + same + ' sama, ' + keep + ' dilewati, ' + sv + ' survei, ' + nl + ' pilihan, ' + bt.length + ' bentrok', []); })
-      .then(function () { HP.redraw(); if (HP.refreshLost) HP.refreshLost(); badge(); HP.toast('Digabung: ' + add + ' baru, ' + upd + ' diperbarui, ' + same + ' sama' + (bt.length ? ', ' + bt.length + ' bentrok (lihat Cek blok)' : ''), 5000); if (root) listDraw(); });
+      .then(function () { HP.redraw(); if (HP.refreshLost) HP.refreshLost(); badge(); HP.toast('Digabung: ' + add + ' baru, ' + upd + ' diperbarui, ' + same + ' sama' + (bt.length ? ', ' + bt.length + ' bentrok (lihat Cek blok)' : ''), 5000); if (root) listDraw(); return tenagaAsk().then(function () { HP.redraw(); if (HP.refreshLost) HP.refreshLost(); }); });
+  }
+  // angka Tenaga berbeda untuk vendor dan tanggal yang sama sesudah gabung: tanya satu per satu, atau nanti di Cek blok
+  function tenagaAsk() {
+    var L = D.tenagaConflicts(), i = 0; if (!L.length) return Promise.resolve();
+    function nx() {
+      if (i >= L.length) return Promise.resolve();
+      var x = L[i++], btn = x.vals.slice(0, 3).map(function (v) { return { t: 'Pakai ' + v.t + ' orang (' + v.n + ' catatan)', v: String(v.t), c: 'pri' }; }); btn.push({ t: 'Nanti, di Cek blok', v: 'no' });
+      return HP.dlg('Beda jumlah tenaga', 'HNZ.TNG', 'Peta periksa \u203A Gabungkan', '<p><b>' + esc(x.v + (x.s ? ' / ' + x.s : '')) + '</b>, ' + D.dmy(x.tgl) + ': angka Tenaga berbeda (' + x.vals.map(function (v) { return v.t + ' orang di ' + v.n + ' catatan'; }).join(' dan ') + '). Pilih angka yang benar; semua catatan hari itu mengikutinya.</p>', btn)
+        .then(function (v) { if (v === 'no') return; D.syncTenaga(x.v, x.s, x.tgl, +v, true); return D.saveWorks(); }).then(nx);
+    }
+    return nx();
   }
   function restoreFull(f) {
     var x = f.extra; if (!x) return;

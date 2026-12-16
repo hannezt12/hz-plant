@@ -132,6 +132,7 @@
     if (w.ex && !(w.blok || []).length) t += ' · ' + D.fmt(w.ex.v) + (w.ex.sat === 'm' ? ' m' : ' ha');
     if (w.pengawas) t += ' · pengawas ' + w.pengawas;
     if (w.vendor) t += ' · ' + w.vendor + (w.sub ? ' / ' + w.sub : '') + (w.tenaga ? ' ' + w.tenaga + ' org' : '');
+    if (w.tkt && D.TK[w.tkt]) t += ' · ' + D.TK[w.tkt];
     if (w.unitTgk) t += ' · tangki ' + w.unitTgk + (w.driverTgk ? '/' + w.driverTgk : '');
     if (w.apl && w.apl.length) t += ' · ' + w.apl.map(function (r) { return r.unit + (r.impl ? ' + ' + r.impl : '') + (r.driver ? ' / ' + r.driver : ''); }).join(', ');
     if (w.herb && w.herb.length) t += ' · ' + w.herb.map(function (h) { return h.n + ' ' + h.dose + '/ha'; }).join(', ');
@@ -227,4 +228,65 @@
   D.survOf = function (name) { return D.surv.filter(function (x) { return x.blok === name; }).sort(function (a, b) { return a.tgl < b.tgl ? -1 : a.tgl > b.tgl ? 1 : a.at - b.at; }); };
   D.addSurv = function (blok, kat, tgl, hasil, pct, sebab) { var e = { id: uid(), blok: blok, kat: kat, tgl: tgl, hasil: hasil, pct: hasil === 'ulang' ? (+pct || 100) : 0, sebab: sebab || '', at: Date.now() }; D.surv.push(e); return e; };
   D.survText = function (e) { return 'Survei ' + D.dmy(e.tgl) + ' · ' + D.katName(e.kat) + ' · ' + (e.hasil === 'ulang' ? 'Ulang ' + e.pct + '%' + (e.sebab ? ' (' + e.sebab + ')' : '') : 'Berhasil'); };
+
+  // ---------- performa vendor: pekerjaan ulang, Tenaga terkunci per hari, tingkat gulma ----------
+  D.TK = { r: 'Ringan', s: 'Sedang', b: 'Berat' };
+  D.isPost = function (k) { return k === 'p1' || k === 'p2' || k === 'p3'; };
+  // indeks sekali jalan: survei, pekerjaan Post, dan peristiwa status per blok
+  D.ulangIx = function () {
+    var ix = { sv: {}, wk: {}, stat: {} };
+    D.surv.forEach(function (x) { (ix.sv[x.blok] = ix.sv[x.blok] || []).push(x); });
+    D.works.forEach(function (w) { if (w.jenis === 'krj' && D.isPost(w.kat)) (w.blok || []).forEach(function (b) { (ix.wk[b.name] = ix.wk[b.name] || []).push({ w: w, b: b }); }); });
+    (D.stat || []).forEach(function (e) { (ix.stat[e.blok] = ix.stat[e.blok] || []).push(e.ym); });
+    Object.keys(ix.stat).forEach(function (k) { ix.stat[k].sort(); });
+    return ix;
+  };
+  function cycStart(ix, name, tgl) { var s = ''; (ix.stat[name] || []).forEach(function (ym) { if (ym + '-01' <= tgl) s = ym + '-01'; }); return s; }
+  // pekerjaan w di blok name adalah pengulangan bila survei Post terakhir (tahap yang sama, sebelum w) berhasil = Ulang.
+  // hasil: pekerjaan asli {w, b} (akar rantai ulang) atau null bila w pekerjaan normal.
+  D.ulangRef = function (w, name, ix, depth) {
+    if (!w || w.jenis !== 'krj' || !D.isPost(w.kat) || (depth || 0) > 8) return null;
+    ix = ix || D.ulangIx();
+    var from = cycStart(ix, name, w.tgl), ls = null;
+    (ix.sv[name] || []).forEach(function (x) { if (x.kat === w.kat && x.tgl < w.tgl && (!from || x.tgl >= from) && (!ls || x.tgl > ls.tgl || (x.tgl === ls.tgl && (x.at || 0) > (ls.at || 0)))) ls = x; });
+    if (!ls || ls.hasil !== 'ulang') return null;
+    var c = null;
+    (ix.wk[name] || []).forEach(function (r) { if (r.w.kat === w.kat && r.w.id !== w.id && r.w.tgl <= ls.tgl && (!from || r.w.tgl >= from) && (!c || r.w.tgl > c.w.tgl || (r.w.tgl === c.w.tgl && (r.w.at || 0) > (c.w.at || 0)))) c = r; });
+    if (!c) return null;
+    return D.ulangRef(c.w, name, ix, (depth || 0) + 1) || c;
+  };
+  D.isUlangWork = function (w, ix) { var bl = w.blok || []; return !!bl.length && bl.every(function (b) { return !!D.ulangRef(w, b.name, ix); }); };
+  // catatan normal (bukan ulang) Post manual satu vendor + sub pada satu tanggal, urut input
+  D.tenagaGroup = function (vendor, sub, tgl, ix) {
+    ix = ix || D.ulangIx(); var r = [];
+    D.works.forEach(function (w) { if (w.jenis === 'krj' && w.cara === 'manual' && D.isPost(w.kat) && w.vendor === vendor && (w.sub || '') === (sub || '') && w.tgl === tgl && !D.isUlangWork(w, ix)) r.push(w); });
+    r.sort(function (a, b) { return (a.at || 0) - (b.at || 0); });
+    return r;
+  };
+  // catatan pertama hari itu yang memegang angka Tenaga; null bila catatan sendiri (selfId) yang pertama atau belum ada
+  D.tenagaLock = function (vendor, sub, tgl, selfId) {
+    var f = D.tenagaGroup(vendor, sub, tgl).filter(function (w) { return (+w.tenaga || 0) > 0; })[0];
+    return !f || f.id === selfId ? null : f;
+  };
+  // samakan Tenaga catatan lain hari itu (hanya yang sudah punya angka berbeda); kembalikan jumlah yang berubah
+  D.syncTenaga = function (vendor, sub, tgl, val, force) {
+    var n = 0; D.tenagaGroup(vendor, sub, tgl).forEach(function (w) { var o = +w.tenaga || 0; if (o !== val && (force || o > 0)) { w.tenaga = val; n++; } });
+    return n;
+  };
+  // angka Tenaga berbeda di hari yang sama (misal dua ponsel); hanya kelompok yang seluruhnya memakai aturan baru (pf)
+  D.tenagaConflicts = function () {
+    var ix = D.ulangIx(), g = {}, out = [];
+    D.works.forEach(function (w) {
+      if (w.jenis !== 'krj' || w.cara !== 'manual' || !D.isPost(w.kat) || !w.vendor || D.isUlangWork(w, ix)) return;
+      var k = w.vendor + '\u0001' + (w.sub || '') + '\u0001' + w.tgl; (g[k] = g[k] || { v: w.vendor, s: w.sub || '', tgl: w.tgl, ws: [] }).ws.push(w);
+    });
+    Object.keys(g).forEach(function (k) {
+      var x = g[k]; if (!x.ws.every(function (w) { return w.pf; })) return;
+      var m = {}; x.ws.forEach(function (w) { var t = +w.tenaga || 0; if (t > 0) m[t] = (m[t] || 0) + 1; });
+      var vals = Object.keys(m).map(Number).sort(function (a, b) { return a - b; });
+      if (vals.length > 1) out.push({ v: x.v, s: x.s, tgl: x.tgl, vals: vals.map(function (t) { return { t: t, n: m[t] }; }) });
+    });
+    out.sort(function (a, b) { return a.tgl < b.tgl ? 1 : a.tgl > b.tgl ? -1 : a.v < b.v ? -1 : 1; });
+    return out;
+  };
 })();

@@ -103,14 +103,19 @@
   function pdfLeft() { var have = {}; HP.blocks().forEach(function (b) { have[nk(b.name)] = 1; }); return ((D.cek || {}).pdfOnly || []).filter(function (n) { return !have[nk(n)]; }); }
   function stats() {
     var names = {}; D.orphans(HP.blocks().map(function (b) { return b.name; })).forEach(function (x) { names[x.b.name] = 1; });
-    var d = dups(), c = D.cek || {};
-    return { dups: d, orphans: Object.keys(names).length, rej: (c.rejected || []).length, pdfOnly: pdfLeft().length, noArea: HP.blocks().filter(function (b) { return b.hs !== 'pdf' && b.hs !== 'hzt'; }).length, total: d.length + ((c.bentrok || []).length ? 1 : 0) + pdfLeft().length };
+    var d = dups(), c = D.cek || {}, tn = D.tenagaConflicts().length;
+    return { dups: d, orphans: Object.keys(names).length, rej: (c.rejected || []).length, pdfOnly: pdfLeft().length, noArea: HP.blocks().filter(function (b) { return b.hs !== 'pdf' && b.hs !== 'hzt'; }).length, tn: tn, total: d.length + ((c.bentrok || []).length ? 1 : 0) + pdfLeft().length + tn };
   }
   function openCek(q0) {
     var pb = shell('Cek blok', 'CEK', 'Menu \u203A Cek blok', '<button class="ab ghost" data-rf="1" aria-label="Refresh">' + HP.ic('sync') + '</button>'), st = stats(), c = D.cek || {}, h = '<div class="muted">Nama dan bentuk blok diperbaiki di HZ Trip, lalu impor ulang. Blok yang tidak ikut diperbarui bisa dihapus satu per satu di bawah; riwayatnya tetap tersimpan.</div>';
     h += '<div class="gh">Hapus blok (' + HP.blocks().length + ')</div><input type="search" id="ckQ" class="inp" placeholder="Ketik nomor blok untuk mencari" autocomplete="off"><div id="ckL"></div>';
     var bt = c.bentrok || [];
     if (bt.length) { h += '<div class="gh">Bentrok hasil gabung (' + bt.length + ')</div><div class="muted">Catatan berbeda untuk blok, tahap, jenis, dan tanggal yang sama; keduanya tetap tersimpan. Periksa di riwayat blok, hapus yang salah.</div>'; bt.forEach(function (x) { h += '<div class="hi lo"><span>' + esc(x.blok) + ' \u00B7 ' + esc(D.katName(x.kat)) + ' \u00B7 ' + (x.jenis === 'rcn' ? 'Rencana' : 'Dikerjakan') + ' \u00B7 ' + D.dmy(x.tgl) + ' \u00B7 dari ' + esc(x.dari) + '</span></div>'; }); h += '<button class="btn sec" data-bc="1">Kosongkan daftar bentrok</button>'; }
+    var tcf = D.tenagaConflicts();
+    if (tcf.length) {
+      h += '<div class="gh">Beda jumlah tenaga (' + tcf.length + ')</div><div class="muted">Vendor dan tanggal sama, tetapi angka Tenaga berbeda (misal dari dua ponsel). Pilih angka yang benar; semua catatan hari itu mengikutinya.</div>';
+      tcf.forEach(function (x, i) { h += '<div class="ck"><b>' + esc(x.v + (x.s ? ' / ' + x.s : '')) + '</b> <small>' + D.dmy(x.tgl) + '</small>' + x.vals.map(function (v) { return '<button class="btn sec lmv" data-tc="' + i + '|' + v.t + '">Pakai ' + v.t + ' orang (' + v.n + ' catatan)</button>'; }).join('') + '</div>'; });
+    }
     h += '<div class="gh">Nama ganda (' + st.dups.length + ')</div>';
     if (!st.dups.length) h += '<div class="muted">Tidak ada.</div>';
     st.dups.forEach(function (x) {
@@ -141,6 +146,8 @@
     root.querySelector('[data-rf]').onclick = function () { openCek(pb.querySelector('#ckQ').value); HP.toast('Daftar diperbarui'); };
     if (q0) { pb.querySelector('#ckQ').value = q0; delList(); }
     pb.onclick = function (e) {
+      var tc = e.target.closest && e.target.closest('[data-tc]');
+      if (tc) { var ta = tc.getAttribute('data-tc').split('|'), tx = tcf[+ta[0]]; if (tx) { D.syncTenaga(tx.v, tx.s, tx.tgl, +ta[1], true); D.saveWorks().then(function () { HP.toast('Tenaga ' + tx.v + ' ' + D.dmy(tx.tgl) + ' jadi ' + ta[1] + ' orang'); if (HP.refreshLost) HP.refreshLost(); openCek(); }); } return; }
       if (e.target.closest && e.target.closest('[data-ol]')) { openLost(); return; }
       var nb = e.target.closest && e.target.closest('[data-nb]');
       if (nb) { var bn = HP.blocks()[+nb.getAttribute('data-nb')]; if (!bn) return; close(); HP.blokmap.flash(bn); HP.openSheet(bn); return; }
