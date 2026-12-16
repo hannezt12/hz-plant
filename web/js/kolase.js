@@ -193,7 +193,7 @@
     open: function (b) {
       if (root) close();
       K = { blok: b ? [{ name: b.name, ha: +b.ha || 0 }] : [], vendor: '', sub: '', pengawas: '', kat: b ? katOpen(b.name) : 'p1', tgl: today(), per: 4, den: 9 };
-      root = document.createElement('div'); root.className = 'cfm bpf inp kol'; document.body.appendChild(root);
+      root = document.createElement('div'); root.className = 'cfm bpf inp kol'; root.setAttribute('data-bk', 'kolase'); document.body.appendChild(root);
       root.addEventListener('click', onClick); root.addEventListener('change', onChange);
       root.addEventListener('input', function (e) { if (e.target.id === 'kBl') sug(); });
       render();

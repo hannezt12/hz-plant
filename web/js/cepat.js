@@ -246,7 +246,7 @@
   function close() { if (root) { window.removeEventListener('resize', layout); root.remove(); } root = null; drag = null; }
   function save() { lsSet('hz.tata', { leg: { on: T.leg.on, fx: T.leg.px / X.W, fy: T.leg.py / X.H, s: T.leg.s }, jdl: { on: T.jdl.on, fx: T.jdl.px / X.W, fy: T.jdl.py / X.H, s: T.jdl.s }, paper: T.paper }); }
   function ui() {
-    root = document.createElement('div'); root.className = 'cfm cep'; document.body.appendChild(root);
+    root = document.createElement('div'); root.className = 'cfm cep'; root.setAttribute('data-bk', 'cepat'); document.body.appendChild(root);
     root.innerHTML = '<div class="cpw"><div class="cph"><h3>Atur tata letak</h3><select data-paper="1"><option value="bebas">Bebas</option><option>A3</option><option>A2</option><option>A1</option><option>A0</option></select></div>' +
       '<div class="cps"><canvas></canvas></div><div class="cpn">Tap kotak untuk memilih</div>' +
       '<div class="cpt"><input class="cpi" data-fn="1" placeholder="Nama file (boleh diubah): Peta filter" autocomplete="off"></div>' +

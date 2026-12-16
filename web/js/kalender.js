@@ -102,7 +102,7 @@
     if (g('data-close')) close();
   }
   HP.kalender = {
-    open: function () { if (root) close(); var d = new Date(); Y = d.getFullYear(); M = d.getMonth(); S = today(); OG = {}; root = document.createElement('div'); root.className = 'cfm bpf inp kal'; document.body.appendChild(root); root.addEventListener('click', onClick); render(); },
+    open: function () { if (root) close(); var d = new Date(); Y = d.getFullYear(); M = d.getMonth(); S = today(); OG = {}; root = document.createElement('div'); root.setAttribute('data-bk', 'kalender'); root.className = 'cfm bpf inp kal'; document.body.appendChild(root); root.addEventListener('click', onClick); render(); },
     refresh: function () { if (root) render(); }, hide: function (h) { if (root) root.style.display = h ? 'none' : ''; }, isOpen: function () { return !!root; }, close: close
   };
 })();

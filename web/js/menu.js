@@ -58,7 +58,7 @@
   var cmp = null;
   function cmpClose() { if (cmp) cmp.remove(); cmp = null; }
   function openList(k) {
-    var d = document.createElement('div'); d.className = 'cfm bpf lp'; document.body.appendChild(d);
+    var d = document.createElement('div'); d.className = 'cfm bpf lp'; d.setAttribute('data-bk', 'mlist'); document.body.appendChild(d);
     cur = { d: d, k: k, snap: JSON.stringify(D.lists[k]) };
     var F = D.FLD[k];
     function draw(keep) {

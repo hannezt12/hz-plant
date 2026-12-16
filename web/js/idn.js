@@ -115,7 +115,7 @@
 
   // ---------- profil wajib ----------
   function profileDlg(ed, done) {
-    if (dlg) dlg.remove(); dlg = document.createElement('div'); dlg.className = 'cfm bpf inp cet'; dlg.style.zIndex = 4000; document.body.appendChild(dlg);
+    if (dlg) dlg.remove(); dlg = document.createElement('div'); dlg.className = 'cfm bpf inp cet'; dlg.setAttribute('data-bk', 'id'); dlg.style.zIndex = 4000; document.body.appendChild(dlg);
     dlg.innerHTML = '<div><div class="ph"><h3>' + (ed ? 'Ubah identitas' : 'Identitas pengguna') + '</h3></div><div class="pb"><div class="muted">' + (ed ? 'Perubahan nama atau NIP membuat catatan berikutnya bertanda identitas baru. Penerima data bisa melihat ID ponsel Anda berbeda dari sebelumnya.' : 'Nama lengkap dan NIP wajib diisi. Data ini tercatat pada setiap pekerjaan yang Anda buat dan kirim, bersama ID ponsel ini, agar setiap data bisa dipertanggungjawabkan.') + '</div>' +
       '<label>Nama lengkap<input id="idN" autocomplete="off" value="' + esc(ed && ME ? ME.nama : '') + '" placeholder="mis. Budi Santoso"></label><label>NIP<input id="idP" autocomplete="off" autocapitalize="characters" value="' + esc(ed && ME ? ME.nip : '') + '" placeholder="mis. 333"></label>' +
       (ME && ME.id ? '<div class="muted">ID ponsel: <b>' + esc(ME.id) + '</b></div>' : '') + '</div><div class="pf"><div class="g2">' + (ed ? '<button class="btn sec" data-c="1">Batal</button>' : '<span></span>') + '<button class="btn" data-s="1">Simpan</button></div></div></div>';

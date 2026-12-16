@@ -57,7 +57,7 @@
   // dialog: judul (kode + jalur), isi html, tombol -> Promise(nilai)
   HP.dlg = function (title, kode, path, html, btns) {
     return new Promise(function (res) {
-      var d = document.createElement('div'); d.className = 'cfm bpf'; document.body.appendChild(d); HP.sheetOpen = true;
+      var d = document.createElement('div'); d.className = 'cfm bpf'; d.setAttribute('data-bk', 'lo'); document.body.appendChild(d); HP.sheetOpen = true;
       d.innerHTML = '<div>' + HP.ttl('b', title, kode, path) + '<div class="dlgb">' + html + '</div>' + btns.map(function (b) { return '<button class="btn ' + (b.c || 'sec') + '" data-v="' + b.v + '">' + b.t + '</button>'; }).join('') + '</div>';
       d.onclick = function (e) { var t = e.target.closest && e.target.closest('button'); if (!t || !t.hasAttribute('data-v')) return; d.remove(); HP.sheetOpen = false; res(t.getAttribute('data-v')); };
     });

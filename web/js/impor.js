@@ -17,7 +17,7 @@
     } catch (e) {}
   }
 
-  function sheet(html) { var d = document.createElement('div'); d.className = 'cfm bpf'; d.innerHTML = '<div>' + html + '</div>'; document.body.appendChild(d); return d; }
+  function sheet(html) { var d = document.createElement('div'); d.className = 'cfm bpf'; d.setAttribute('data-bk', 'lo'); d.innerHTML = '<div>' + html + '</div>'; document.body.appendChild(d); return d; }
 
   // ---------- daftar centang lapisan (hanya di impor) ----------
   function pickLayers(file) {

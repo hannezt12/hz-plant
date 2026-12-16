@@ -391,7 +391,7 @@
     HP.toast('Menyiapkan…', 1000);
     setTimeout(function () {
       var cv = mapPage(HP.kolase.util.geo(), secs[0], '', { noLeg: true }), I = cv._m, m = I.m, L = place(m, I.d, C.lay), SW = 0, SH = 0, KP = 1, drag = null, guides = [], bad = false;
-      eroot = document.createElement('div'); eroot.className = 'cfm cep'; document.body.appendChild(eroot);
+      eroot = document.createElement('div'); eroot.className = 'cfm cep'; eroot.setAttribute('data-bk', 'cetak'); document.body.appendChild(eroot);
       eroot.innerHTML = '<div class="cpw"><div class="cph"><h3>Letak tabel keterangan</h3></div><div class="cps"><canvas></canvas></div><div class="cpn">Geser tabel; garis oranye = pas ke tepi/tengah</div><div class="cpt"><button class="btn sec" data-auto="1">Otomatis</button><span class="cpz"><button class="btn sec" data-z="0.88">−</button><button class="btn sec" data-z="1.14">+</button></span></div><div class="cpf"><button class="btn sec" data-x="1">Batal</button><button class="btn" data-ok="1">Simpan</button></div></div>';
       var c = eroot.querySelector('canvas');
       function paint() {
@@ -434,7 +434,7 @@
   function kopClose() { if (kroot) kroot.remove(); kroot = null; }
   function kopOpen() {
     kopClose(); var KP = lsGet('hz.kop', {}); C = C || {}; var sv = C; C = { judul: KP.judul || '', div: KP.div || '', fs: KP.fs || 12 };
-    kroot = document.createElement('div'); kroot.className = 'cfm bpf inp cet'; document.body.appendChild(kroot);
+    kroot = document.createElement('div'); kroot.className = 'cfm bpf inp cet'; kroot.setAttribute('data-bk', 'cetak'); document.body.appendChild(kroot);
     kroot.innerHTML = '<div><div class="ph">' + HP.ttl('b', 'Kop cetakan', 'KOP', 'Drawer › Kop cetakan').replace('<b ', '<h3 ').replace('</b>', '</h3>') + '</div><div class="pb">' + kopFields() + '<label>Ukuran angka no blok (px)<input type="number" inputmode="numeric" data-t="fs" min="5" max="30" value="' + esc(C.fs) + '"></label><div class="muted">Tampil di bagian atas setiap cetakan peta. Bisa diubah sementara di dialog Cetak.</div></div><div class="pf"><div class="g2"><button class="btn sec" data-kc="1">Batal</button><button class="btn" data-ks="1">Simpan</button></div></div></div>';
     kroot.addEventListener('change', function (e) { var t = e.target, k = t.getAttribute('data-t'); if (k) C[k] = k === 'fs' ? (+t.value || 12) : t.value; });
     kroot.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('button'); if (!b) { if (e.target === kroot) { C = sv; kopClose(); } return; } if (b.getAttribute('data-kc')) { C = sv; kopClose(); } if (b.getAttribute('data-ks')) { var a = document.activeElement; if (a && a.blur) a.blur(); saveKop(); C = sv; kopClose(); HP.toast('Kop cetakan disimpan'); } });
@@ -444,7 +444,7 @@
     open: function () {
       if (root) close(); var KP = lsGet('hz.kop', {}), n = new Date(), a = new Date(n.getFullYear(), n.getMonth(), 1), z = new Date(n.getFullYear(), n.getMonth() + 1, 0);
       C = { rcn: true, krj: true, st: [true, true, true, true, true], from: ymd(a), to: ymd(z), gabung: true, warna: 'tahap', mekSendiri: true, filter: true, fit: false, ori: 'p', nomor: false, judul: KP.judul || '', div: KP.div || '', pw: KP.pw || '', fs: KP.fs || 12, kem: lsGet('hz.kem', {}), ov: {}, fn: '', lay: lsGet('hz.tata2', null) };
-      root = document.createElement('div'); root.className = 'cfm bpf inp cet'; document.body.appendChild(root);
+      root = document.createElement('div'); root.className = 'cfm bpf inp cet'; root.setAttribute('data-bk', 'cetak'); document.body.appendChild(root);
       root.addEventListener('click', onClick); root.addEventListener('change', onChange); render();
     },
     isOpen: function () { return !!root || !!kroot || !!eroot; }, close: function () { if (eroot) { edClose(); return; } if (kroot) { kopClose(); return; } close(); }, build: function (c) { C = c; return build(); }

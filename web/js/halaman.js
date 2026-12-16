@@ -5,7 +5,7 @@
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function nk(s) { return String(s).replace(/\s+/g, '').toUpperCase(); }
   function shell(title, kode, path, extra) {
-    close(); root = document.createElement('div'); root.className = 'cfm bpf inp lp'; document.body.appendChild(root);
+    close(); root = document.createElement('div'); root.className = 'cfm bpf inp lp'; root.setAttribute('data-bk', 'halaman'); document.body.appendChild(root);
     root.innerHTML = '<div><div class="ph phr">' + HP.ttl('b', title, kode, path).replace('<b ', '<h3 ').replace('</b>', '</h3>') + (extra || '') + '<button class="ab ghost" data-x="1" aria-label="Tutup">' + HP.ic('close') + '</button></div><div class="pb"></div></div>';
     root.onclick = function (e) { if (e.target === root) close(); var t = e.target.closest && e.target.closest('button'); if (t && t.getAttribute('data-x')) close(); };
     return root.querySelector('.pb');
@@ -41,7 +41,7 @@
 
   // ---------- riwayat tanpa blok: lihat, buka catatan, pindahkan ke blok yang ada ----------
   function pickBlock(title, done) {   // pilih blok tujuan: ketik nomor, daftar muncul, ketuk
-    var o = document.createElement('div'); o.className = 'cfm bpf lp'; o.style.zIndex = 1500; document.body.appendChild(o);
+    var o = document.createElement('div'); o.className = 'cfm bpf lp'; o.setAttribute('data-bk', 'lo'); o.style.zIndex = 1500; document.body.appendChild(o);
     o.innerHTML = '<div><div class="ph phr"><h3>' + esc(title) + '</h3><button class="ab ghost" data-x="1" aria-label="Tutup">' + HP.ic('close') + '</button></div><div class="pb"><input type="search" id="ptQ" placeholder="Ketik nomor blok tujuan" autocomplete="off" autocapitalize="characters"><div id="ptL"></div></div></div>';
     function list() {
       var q = nk(o.querySelector('#ptQ').value), all = HP.blocks(), L = o.querySelector('#ptL'); if (!q) { L.innerHTML = '<div class="muted">Ketik nomor blok untuk mencari.</div>'; return; }

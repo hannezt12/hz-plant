@@ -68,7 +68,7 @@
     D.logAdd('Hapus status tanaman', e.blok + ': ' + D.statText(e), [e.blok]); D.stat = D.stat.filter(function (x) { return x.id !== e.id; }); D.saveStat().then(done('Status dihapus'));
   }
   function close() { editing = null; if (HP.pick) HP.pick = null; var b = document.getElementById('pickBar'); if (b) b.remove(); HP.blokmap.mark([]); if (root) root.remove(); root = null; picking = false; }
-  function mk() { root = document.createElement('div'); root.className = 'cfm bpf inp'; document.body.appendChild(root); root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onInput); render(); }
+  function mk() { root = document.createElement('div'); root.className = 'cfm bpf inp'; root.setAttribute('data-bk', 'status'); document.body.appendChild(root); root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onInput); render(); }
   HP.status = {
     open: function (blok) { if (root) close(); F = { type: 'tanam', ym: D.ymNow(), st: 'PC', blok: blok ? [blok] : [] }; mk(); },
     edit: function (id) { var e = D.stat.filter(function (x) { return x.id === id; })[0]; if (!e) return; if (root) close(); F = { type: e.type, ym: e.ym, st: e.st || 'PC', blok: [e.blok] }; editing = { id: id, blok: e.blok }; mk(); },

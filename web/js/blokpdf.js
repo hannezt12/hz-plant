@@ -320,7 +320,7 @@
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function sheet(html) {
     var d = document.createElement('div');
-    d.className = 'cfm bpf'; d.innerHTML = '<div>' + html + '</div>';
+    d.className = 'cfm bpf'; d.setAttribute('data-bk', 'lo'); d.innerHTML = '<div>' + html + '</div>';
     HP.sheetOpen = true; document.body.appendChild(d);
     return d;
   }

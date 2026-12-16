@@ -58,7 +58,7 @@
   }
   function expOpen() {
     if (exp) exp.remove(); E = { rcn: true, krj: true, surv: true, lists: true, from: '', to: '', vendor: '' };
-    exp = document.createElement('div'); exp.className = 'cfm bpf inp cet'; document.body.appendChild(exp);
+    exp = document.createElement('div'); exp.className = 'cfm bpf inp cet'; exp.setAttribute('data-bk', 'hanz'); document.body.appendChild(exp);
     function draw() { var o = exp.querySelector('.pb'), sc = o ? o.scrollTop : 0; exp.innerHTML = '<div>' + expView() + '</div>'; exp.querySelector('.pb').scrollTop = sc; }
     exp.addEventListener('change', function (e) { var t = e.target; if (t.getAttribute('data-c')) E[t.getAttribute('data-c')] = t.checked; else if (t.getAttribute('data-d')) E[t.getAttribute('data-d')] = t.value; draw(); });
     exp.addEventListener('click', function (e) {
@@ -187,7 +187,7 @@
   var sroot = null;
   function closeSumber() { if (sroot) sroot.remove(); sroot = null; }
   function sumber(f) {
-    closeSumber(); sroot = document.createElement('div'); sroot.className = 'cfm bpf inp cet'; sroot.style.zIndex = 3500; document.body.appendChild(sroot);
+    closeSumber(); sroot = document.createElement('div'); sroot.className = 'cfm bpf inp cet'; sroot.setAttribute('data-bk', 'hanz'); sroot.style.zIndex = 3500; document.body.appendChild(sroot);
     sroot.innerHTML = '<div><div class="ph"><h3>Sumber berkas</h3></div><div class="pb"><div class="muted">Memeriksa…</div></div><div class="pf"><button class="btn" data-x="1">Tutup</button></div></div>';
     sroot.onclick = function (e) { var b = e.target.closest && e.target.closest('button'); if ((!b && e.target === sroot) || (b && b.getAttribute('data-x'))) closeSumber(); else if (b && b.getAttribute('data-ok')) accept(f); else if (b && b.getAttribute('data-rf')) restoreFull(f); };
     var ids = {};
@@ -212,27 +212,28 @@
 
   // ---------- daftar berkas ----------
   function badge() { var e = document.getElementById('bdPk'); if (!e) return; var n = inbox.filter(function (f) { return !f.merged; }).length; e.hidden = !n; e.textContent = n; }
-  function listClose() { if (root) root.remove(); root = null; closePop(); }
+  function listClose() { if (root) root.remove(); root = null; openI = -1; closePop(); }
   function closePop() { if (pop) pop.remove(); pop = null; }
+  var openI = -1;
   function listDraw() {
     if (!root) return; var pb = root.querySelector('.pb'), sc = pb.scrollTop, h = '';
     if (!inbox.length) h = '<div class="muted" style="padding:12px">Belum ada berkas. Ketuk berkas .hanz di WhatsApp lalu pilih HZ Plant, atau tekan "Buka berkas".</div>';
     Promise.all(inbox.map(function (f) { return ID.trust(f.from); })).then(function (ts) {
       inbox.forEach(function (f, i) {
         f.st = ts[i].st;
-        h += '<div class="pkr" data-i="' + i + '"><span class="pkd">' + dot(f.st) + '</span><div class="pkm"><b>' + esc(f.from.n) + '</b> <span class="muted">NIP ' + esc(f.from.p) + '</span><div class="muted">' + f.works.length + ' pekerjaan · berkas ' + esc(dtime(f.t)) + '</div><div class="muted">ID ' + esc(f.from.i) + ' · ' + (f.merged ? 'Digabung ' + esc(dtime(f.merged)) : 'Belum digabung') + '</div></div><button class="ab ghost pkx" data-m="' + i + '" aria-label="Menu">⋮</button></div>';
+        h += '<div class="pkr" data-i="' + i + '"><span class="pkd">' + dot(f.st) + '</span><div class="pkm"><b>' + esc(f.from.n) + '</b> <span class="muted">NIP ' + esc(f.from.p) + '</span><div class="muted">' + f.works.length + ' pekerjaan · berkas ' + esc(dtime(f.t)) + '</div><div class="muted">ID ' + esc(f.from.i) + ' · ' + (f.merged ? 'Digabung ' + esc(dtime(f.merged)) : 'Belum digabung') + '</div></div><button class="ab ghost pkx" data-m="' + i + '" aria-label="Menu">⋮</button></div>' + (openI === i ? '<div class="pka"><button class="btn sec" data-pm="map:' + i + '">' + HP.ic('layers') + 'Buka peta</button><button class="btn sec" data-pm="src:' + i + '">' + HP.ic('person') + 'Sumber</button><button class="btn pri" data-pm="mrg:' + i + '">' + HP.ic('sync') + 'Gabungkan</button><button class="btn sec rd" data-pm="del:' + i + '">' + HP.ic('del') + 'Hapus</button></div>' : '');
       });
       if (!root) return; pb = root.querySelector('.pb'); pb.innerHTML = h; pb.scrollTop = sc;
     });
   }
   function listOpen() {
-    listClose(); root = document.createElement('div'); root.className = 'cfm bpf inp lp'; document.body.appendChild(root);
+    listClose(); root = document.createElement('div'); root.className = 'cfm bpf inp lp'; root.setAttribute('data-bk', 'hanz'); document.body.appendChild(root);
     root.innerHTML = '<div><div class="ph phr"><h3>Peta periksa</h3><button class="ab ghost" data-x="1" aria-label="Tutup">' + HP.ic('close') + '</button></div><div class="pb"></div><div class="pf"><button class="btn" data-o="1">Buka berkas .hanz</button></div></div>';
     root.onclick = function (e) {
       var b = e.target.closest && e.target.closest('button'), r = e.target.closest && e.target.closest('.pkr');
       if (b && b.getAttribute('data-x')) { listClose(); return; } if (b && b.getAttribute('data-o')) { choose(); return; }
-      if (b && b.getAttribute('data-m') != null) { menu(+b.getAttribute('data-m'), b); return; }
-      if (b && b.getAttribute('data-pm')) { var a = b.getAttribute('data-pm').split(':'), f = inbox[+a[1]]; closePop(); if (!f) return; if (a[0] === 'map') enter(f); else if (a[0] === 'src') sumber(f); else if (a[0] === 'mrg') merge(f); else if (a[0] === 'del') { if (confirm('Hapus berkas dari ' + f.from.n + ' dari daftar? Data utama tidak berubah.')) { inbox.splice(+a[1], 1); saveInbox(); badge(); listDraw(); } } return; }
+      if (b && b.getAttribute('data-m') != null) { var mi = +b.getAttribute('data-m'); openI = openI === mi ? -1 : mi; listDraw(); return; }
+      if (b && b.getAttribute('data-pm')) { var a = b.getAttribute('data-pm').split(':'), f = inbox[+a[1]]; closePop(); if (!f) return; if (a[0] === 'map') enter(f); else if (a[0] === 'src') sumber(f); else if (a[0] === 'mrg') merge(f); else if (a[0] === 'del') { if (confirm('Hapus berkas dari ' + f.from.n + ' dari daftar? Data utama tidak berubah.')) { inbox.splice(+a[1], 1); openI = -1; saveInbox(); badge(); listDraw(); } } return; }
       if (r) { closePop(); enter(inbox[+r.getAttribute('data-i')]); return; }
       closePop();
     };

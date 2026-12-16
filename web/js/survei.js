@@ -107,7 +107,7 @@
     D.logAdd('Hapus survei', e.blok + ': ' + D.survText(e), [e.blok]); D.surv = D.surv.filter(function (x) { return x.id !== e.id; }); D.saveSurv().then(function () { done('Survei dihapus'); });
   }
   function close() { editing = null; if (HP.pick) HP.pick = null; var b = document.getElementById('pickBar'); if (b) b.remove(); HP.blokmap.mark([]); if (root) root.remove(); root = null; picking = false; }
-  function mk() { root = document.createElement('div'); root.className = 'cfm bpf inp'; document.body.appendChild(root); root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onInput); render(); }
+  function mk() { root = document.createElement('div'); root.className = 'cfm bpf inp'; root.setAttribute('data-bk', 'survei'); document.body.appendChild(root); root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onInput); render(); }
   HP.survei = {
     open: function (blok) { if (root) close(); F = { hasil: 'ok', tgl: today(), pct: '50', sebab: '', blok: blok ? [blok] : [] }; mk(); },
     edit: function (id) { var e = D.surv.filter(function (x) { return x.id === id; })[0]; if (!e) return; if (root) close(); F = { hasil: e.hasil === 'ulang' ? 'ulang' : 'ok', tgl: e.tgl, pct: String(Math.min(99, e.pct || 50)), sebab: e.sebab || '', blok: [e.blok] }; editing = { id: id, blok: e.blok, kat: e.kat }; mk(); },

@@ -332,11 +332,28 @@
   }
   function drawer(on) { if (on) { badges(); if (HP.filt) HP.filt.close(); if (!$('sheet').hidden) closeSheet(); } $('drawer').hidden = !on; $('scrim').hidden = !on; }
   var lastBack = 0, addMode = false;
+  // laman/panel/dialog paling atas (urutan DOM terakhir) ditutup oleh back; aturan wajib untuk semua laman
+  function topClose() {
+    var els = document.querySelectorAll('body [data-bk]'); if (!els.length) return false;
+    var e = els[els.length - 1], k = e.getAttribute('data-bk'), b;
+    if (k === 'lo') { b = e.querySelector('[data-v="no"],[data-v="x"],[data-v=""],[data-n],[data-x]'); if (b) b.click(); return true; }
+    if (k === 'id') { b = e.querySelector('[data-c]'); if (b) b.click(); return true; }
+    if (k === 'input' || k === 'status' || k === 'survei' || k === 'kolase') { var m = HP[k]; if (m.picking && m.picking()) document.getElementById('pkOk').click(); else m.close(); return true; }
+    if (k === 'halaman') { HP.halaman.close(); return true; }
+    if (k === 'perf') { HP.perf.back(); return true; }
+    if (k === 'kalender') { HP.kalender.close(); return true; }
+    if (k === 'cepat') { HP.cepat.close(); return true; }
+    if (k === 'cetak') { HP.cetak.close(); return true; }
+    if (k === 'hanz') return !!HP.hanz.back();
+    if (k === 'mlist') { HP.menu.listBack(); return true; }
+    return false;
+  }
   window.hzBack = function () {
     if (HP.id && HP.id.blocking()) return true;
     if (HP.input.pkOpen()) { HP.input.pkClose(); return true; }
     if (HP.menu.cmpOpen()) { HP.menu.cmpClose(); return true; }
     if (HP.menu.listOpen()) { HP.menu.listBack(); return true; }
+    if (topClose()) return true;
     if (HP.filt && HP.filt.isOpen()) { HP.filt.close(); return true; }
     if (HP.halaman.isOpen()) { HP.halaman.close(); return true; }
     if (HP.kolase.isOpen()) { if (HP.kolase.picking()) document.getElementById('pkOk').click(); else HP.kolase.close(); return true; }

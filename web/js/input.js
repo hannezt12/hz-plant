@@ -242,7 +242,7 @@
   HP.input = {
     open: function (jenis, tgl, blok) {
       if (root) close(); editing = null;
-      F = fresh(jenis || 'krj', tgl ? { tgl: tgl } : null); if (blok) blok.forEach(addBlok); root = document.createElement('div'); root.className = 'cfm bpf inp'; document.body.appendChild(root);
+      F = fresh(jenis || 'krj', tgl ? { tgl: tgl } : null); if (blok) blok.forEach(addBlok); root = document.createElement('div'); root.className = 'cfm bpf inp'; root.setAttribute('data-bk', 'input'); document.body.appendChild(root);
       root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onChange);
       render();
     },
@@ -251,7 +251,7 @@
       if (root) close();
       var c = JSON.parse(JSON.stringify(w)); c.blok = w.blok.map(function (x) { return { name: x.name, ha: x.ha, max: x.ha }; }); if (!c.apl || !c.apl.length) c.apl = [{ unit: '', impl: '', driver: '' }]; if (c.impl && w.jenis !== 'rcn') c.apl.forEach(function (r) { if (!r.impl) r.impl = c.impl; }); if (!c.herb || !c.herb.length) c.herb = [{ n: '', dose: '' }];
       F = fresh(w.jenis, c); F.kim = w.kim !== false; editing = { id: id, name: name, pf: !!w.pf };
-      root = document.createElement('div'); root.className = 'cfm bpf inp'; document.body.appendChild(root);
+      root = document.createElement('div'); root.className = 'cfm bpf inp'; root.setAttribute('data-bk', 'input'); document.body.appendChild(root);
       root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onChange);
       render();
     },
