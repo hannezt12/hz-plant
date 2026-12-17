@@ -19,6 +19,9 @@
     r.sort(function (a, b) { return a.S - b.S || b.d - a.d || (a.n < b.n ? -1 : 1); });
     return r;
   }
+  // persen/ha dua desimal: titik dan koma sama
+  function f2(x) { return (Math.round((+x || 0) * 100) / 100).toFixed(2).replace('.', ','); }
+  function clean(v) { v = String(v).replace(',', '.').replace(/[^0-9.]/g, ''); var i = v.indexOf('.'); if (i >= 0) v = v.slice(0, i + 1) + v.slice(i + 1).replace(/\./g, '').slice(0, 2); return v.slice(0, 5); }
   function dueHtml() {
     var all = (function () { var n = 0; HP.blocks().forEach(function (b) { var st = HP.warna.get(b); if (st && st.need) n++; }); return n; })(), r = dueList(), h = '<div class="gh">Waktunya survei (' + all + ')</div>';
     if (!all) return h + '<div class="muted">Belum ada blok yang waktunya survei.</div>';
@@ -31,7 +34,7 @@
     var ttl = (editing ? HP.ttl('b', 'Ubah survei', 'SRV.UBH', 'Peta › Blok ' + editing.blok + ' › Ubah survei') : HP.ttl('b', 'Survei', 'SRV', 'Survei')).replace('<b ', '<h3 ').replace('</b>', '</h3>');
     var h = '<div class="seg"><button data-h="ok" class="' + (!u ? 'on' : '') + '">Berhasil</button><button data-h="ulang" class="' + (u ? 'on' : '') + '">Ulang</button></div>';
     h += '<div class="g2"><label>Tanggal survei<input type="date" data-f="tgl" value="' + esc(F.tgl) + '"></label>' + '<span></span></div>';
-    if (u) h += '<div class="g2"><label>Ulang (%), 1-99<input id="sPct" type="text" inputmode="numeric" maxlength="2" data-f="pct" value="' + esc(F.pct) + '"></label><label>Ulang (ha)<input id="sHa" type="number" inputmode="decimal" step="0.01" ' + (area() ? '' : 'disabled ') + 'value="' + (area() ? esc(String(Math.round(+F.pct / 100 * area() * 100) / 100)) : '') + '"></label></div>' + (F.blok.length > 1 ? '<div class="muted">Banyak blok: persentase berlaku sama untuk tiap blok.</div>' : '');
+    if (u) h += '<div class="g2"><label>Ulang (%), 0,01-99,99<input id="sPct" type="text" inputmode="decimal" data-f="pct" value="' + esc(f2(F.pct)) + '"></label><label>Ulang (ha)<input id="sHa" type="text" inputmode="decimal" ' + (area() ? '' : 'disabled ') + 'value="' + (area() ? esc(f2(+F.pct / 100 * area())) : '') + '"></label></div>' + (F.blok.length > 1 ? '<div class="muted">Banyak blok: persentase berlaku sama untuk tiap blok.</div>' : '');
     if (u) h += '<label>Penyebab' + sebabSel() + '</label>';
     if (editing) h += '<div class="chip"><b>' + esc(editing.blok) + '</b><span class="muted" style="flex:1;padding-left:8px">' + esc(D.katName(editing.kat)) + '</span></div>';
     else {
@@ -53,8 +56,8 @@
   function toggle(n) { var i = F.blok.indexOf(n); if (i >= 0) F.blok.splice(i, 1); else F.blok.push(n); }
   function onInput(e) {
     var t = e.target; if (t.id === 'iBl') { sq = t.value; sug(); var dv = document.getElementById('svD'); if (dv) dv.innerHTML = dueHtml(); return; }
-    if (t.id === 'sHa') { var a = area(), v = parseFloat(String(t.value).replace(',', '.')); if (a && v > 0) { var p = Math.max(1, Math.min(99, Math.round(v / a * 100))); F.pct = String(p); document.getElementById('sPct').value = F.pct; } return; }
-    if (t.id === 'sPct') { t.value = t.value.replace(/\D/g, '').slice(0, 2); F.pct = t.value; var a2 = area(), h2 = document.getElementById('sHa'); if (a2 && h2 && +t.value) h2.value = String(Math.round(+t.value / a2 * 100) / 100); return; }
+    if (t.id === 'sHa') { var c1 = clean(t.value); t.value = c1.replace('.', ','); var a = area(), v = parseFloat(c1); if (a && v > 0) { var p = Math.max(0.01, Math.min(99.99, Math.round(v / a * 10000) / 100)); F.pct = String(p); document.getElementById('sPct').value = f2(p); } return; }
+    if (t.id === 'sPct') { var c2 = clean(t.value); t.value = c2.replace('.', ','); F.pct = c2; var a2 = area(), h2 = document.getElementById('sHa'); if (a2 && h2 && +c2) h2.value = f2(+c2 / 100 * a2); return; }
     var f = t.getAttribute('data-f'); if (!f) return;
     if (t.value === '__new' && f === 'sebab') {
       var n = prompt('Penyebab baru'); n = n && n.trim();
@@ -88,8 +91,8 @@
   function done(msg) { HP.toast(msg); close(); if (HP.afterWork) HP.afterWork(); }
   function save() {
     if (!F.tgl) { HP.toast('Isi tanggal'); return; }
-    var u = F.hasil === 'ulang', pct = +F.pct;
-    if (u && !(pct >= 1 && pct <= 99)) { HP.toast('Persentase 1-99'); return; }
+    var u = F.hasil === 'ulang', pct = Math.round((parseFloat(F.pct) || 0) * 100) / 100;
+    if (u && !(pct >= 0.01 && pct <= 99.99)) { HP.toast('Persentase 0,01 sampai 99,99'); return; }
     if (editing) {
       var e = D.surv.filter(function (x) { return x.id === editing.id; })[0]; if (!e) { close(); return; }
       var before = D.survText(e); e.tgl = F.tgl; e.hasil = F.hasil; e.pct = u ? pct : 0; e.sebab = u ? F.sebab : '';
@@ -110,7 +113,7 @@
   function mk() { root = document.createElement('div'); root.className = 'cfm bpf inp'; root.setAttribute('data-bk', 'survei'); document.body.appendChild(root); root.addEventListener('click', onClick); root.addEventListener('input', onInput); root.addEventListener('change', onInput); render(); }
   HP.survei = {
     open: function (blok) { if (root) close(); F = { hasil: 'ok', tgl: today(), pct: '50', sebab: '', blok: blok ? [blok] : [] }; mk(); },
-    edit: function (id) { var e = D.surv.filter(function (x) { return x.id === id; })[0]; if (!e) return; if (root) close(); F = { hasil: e.hasil === 'ulang' ? 'ulang' : 'ok', tgl: e.tgl, pct: String(Math.min(99, e.pct || 50)), sebab: e.sebab || '', blok: [e.blok] }; editing = { id: id, blok: e.blok, kat: e.kat }; mk(); },
+    edit: function (id) { var e = D.surv.filter(function (x) { return x.id === id; })[0]; if (!e) return; if (root) close(); F = { hasil: e.hasil === 'ulang' ? 'ulang' : 'ok', tgl: e.tgl, pct: String(Math.min(99.99, e.pct || 50)), sebab: e.sebab || '', blok: [e.blok] }; editing = { id: id, blok: e.blok, kat: e.kat }; mk(); },
     isOpen: function () { return !!root; }, close: close, picking: function () { return picking; }
   };
 })();

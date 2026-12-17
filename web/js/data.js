@@ -227,7 +227,7 @@
   D.saveSurv = function () { return HP.kv.put('surv', D.surv); };
   D.survOf = function (name) { return D.surv.filter(function (x) { return x.blok === name; }).sort(function (a, b) { return a.tgl < b.tgl ? -1 : a.tgl > b.tgl ? 1 : a.at - b.at; }); };
   D.addSurv = function (blok, kat, tgl, hasil, pct, sebab) { var e = { id: uid(), blok: blok, kat: kat, tgl: tgl, hasil: hasil, pct: hasil === 'ulang' ? (+pct || 100) : 0, sebab: sebab || '', at: Date.now() }; D.surv.push(e); return e; };
-  D.survText = function (e) { return 'Survei ' + D.dmy(e.tgl) + ' · ' + D.katName(e.kat) + ' · ' + (e.hasil === 'ulang' ? 'Ulang ' + e.pct + '%' + (e.sebab ? ' (' + e.sebab + ')' : '') : 'Berhasil'); };
+  D.survText = function (e) { return 'Survei ' + D.dmy(e.tgl) + ' · ' + D.katName(e.kat) + ' · ' + (e.hasil === 'ulang' ? 'Ulang ' + D.fmt(e.pct, 2) + '%' + (e.sebab ? ' (' + e.sebab + ')' : '') : 'Berhasil'); };
 
   // ---------- performa vendor: pekerjaan ulang, Tenaga terkunci per hari, tingkat gulma ----------
   D.TK = { r: 'Ringan', s: 'Sedang', b: 'Berat' };
