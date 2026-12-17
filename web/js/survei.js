@@ -22,13 +22,22 @@
   // persen/ha dua desimal: titik dan koma sama
   function f2(x) { return (Math.round((+x || 0) * 100) / 100).toFixed(2).replace('.', ','); }
   function clean(v) { v = String(v).replace(',', '.').replace(/[^0-9.]/g, ''); var i = v.indexOf('.'); if (i >= 0) v = v.slice(0, i + 1) + v.slice(i + 1).replace(/\./g, '').slice(0, 2); return v.slice(0, 5); }
+  function dueN() { var n = 0; HP.blocks().forEach(function (b) { var st = HP.warna.get(b); if (st && st.need) n++; }); return n; }
   function dueHtml() {
-    var all = (function () { var n = 0; HP.blocks().forEach(function (b) { var st = HP.warna.get(b); if (st && st.need) n++; }); return n; })(), r = dueList(), h = '<div class="gh">Waktunya survei (' + all + ')</div>';
+    var all = dueN(), r = dueList(), open = F.ac || !!sq;
+    var h = '<button class="acb' + (open ? ' on' : '') + '" data-ac="1"><span>Waktunya survei (' + all + ')</span>' + HP.ic('expand', 22) + '</button>';
+    if (!open) return h;
     if (!all) return h + '<div class="muted">Belum ada blok yang waktunya survei.</div>';
-    h += '<div class="svl">' + r.map(function (x, i) { var on = F.blok.indexOf(x.n) >= 0; return '<button class="chp' + (on ? ' on' : '') + '" data-dn="' + i + '">' + esc(x.n) + '<small>' + esc(D.katName(HP.warna.STG[x.S])) + ' \u00B7 ' + x.d + ' hari</small></button>'; }).join('') + '</div>';
-    h += '<div class="g2"><button class="btn sec" data-da="1">Pilih semua' + (sq ? ' (hasil cari)' : '') + '</button><button class="btn sec" data-dc="1">Kosongkan pilihan</button></div>';
+    if (!r.length) return h + '<div class="muted">Tidak ada hasil cari.</div>';
+    return h + '<div class="svl">' + r.map(function (x, i) { var on = F.blok.indexOf(x.n) >= 0; return '<button class="chp' + (on ? ' on' : '') + '" data-dn="' + i + '"><b>' + esc(D.nb(x.n)) + '</b><small>' + esc(D.katName(HP.warna.STG[x.S])) + ' \u00B7 ' + x.d + ' hari</small></button>'; }).join('') + '</div>';
+  }
+  // blok terpilih yang tidak ada di daftar "waktunya survei" (dari ketik / peta)
+  function extraHtml() {
+    var due = {}; dueList().forEach(function (x) { due[x.n] = 1; }); var h = '';
+    F.blok.forEach(function (n, i) { if (due[n]) return; var k = katOf(n); h += '<div class="chip"><b>' + esc(D.nb(n)) + '</b><span class="muted" style="flex:1;padding-left:8px">' + (k ? D.katName(k) : 'belum Post 1-3') + '</span><button class="x" data-bx="' + i + '" aria-label="Hapus">' + HP.ic('close') + '</button></div>'; });
     return h;
   }
+  function cntTxt() { return F.blok.length + ' blok dipilih. Survei dicatat pada tahap Post terakhir tiap blok.'; }
   function view() {
     var u = F.hasil === 'ulang';
     var ttl = (editing ? HP.ttl('b', 'Ubah survei', 'SRV.UBH', 'Peta › Blok ' + editing.blok + ' › Ubah survei') : HP.ttl('b', 'Survei', 'SRV', 'Survei')).replace('<b ', '<h3 ').replace('</b>', '</h3>');
@@ -38,9 +47,8 @@
     if (u) h += '<label>Penyebab' + sebabSel() + '</label>';
     if (editing) h += '<div class="chip"><b>' + esc(editing.blok) + '</b><span class="muted" style="flex:1;padding-left:8px">' + esc(D.katName(editing.kat)) + '</span></div>';
     else {
-      h += '<div class="bl"><label>Blok<input id="iBl" placeholder="Ketik nomor blok" autocomplete="off" autocapitalize="characters" value="' + esc(sq) + '"></label><div id="iSg"></div><div id="svD">' + dueHtml() + '</div><button class="btn sec" data-pick="1">Pilih di peta</button>';
-      F.blok.forEach(function (n, i) { var k = katOf(n); h += '<div class="chip"><b>' + esc(n) + '</b><span class="muted" style="flex:1;padding-left:8px">' + (k ? D.katName(k) : 'belum Post 1-3') + '</span><button class="x" data-bx="' + i + '" aria-label="Hapus">' + HP.ic('close') + '</button></div>'; });
-      h += '<div class="muted">' + F.blok.length + ' blok dipilih. Survei dicatat pada tahap Post terakhir tiap blok.</div></div>';
+      h += '<div class="bl"><div class="srow"><label>Ketik no blok<input id="iBl" placeholder="Ketik nomor blok" autocomplete="off" autocapitalize="characters" value="' + esc(sq) + '"></label><button class="btn sec" data-pick="1">Pilih di peta</button><button class="btn sec sck" data-all="1" aria-label="Pilih semua atau kosongkan">' + HP.ic('check', 24) + '</button></div><div id="iSg"></div><div id="svD">' + dueHtml() + '</div><div id="svX">' + extraHtml() + '</div>';
+      h += '<div class="muted" id="svC">' + cntTxt() + '</div></div>';
     }
     return '<div class="ph">' + ttl + '</div><div class="pb">' + h + '</div><div class="pf">' + (editing ? '<div class="g3f"><button class="btn sec" data-close="1">Batal</button><button class="btn dng" data-del="1">Hapus</button><button class="btn" data-save="1">Simpan</button></div>' : '<div class="g2"><button class="btn sec" data-close="1">Batal</button><button class="btn" data-save="1">Simpan</button></div>') + '</div>';
   }
@@ -53,6 +61,7 @@
     r.sort(function (a, b) { return a.k - b.k || (a.b.name < b.b.name ? -1 : 1); });
     box.innerHTML = r.slice(0, 5).map(function (x, i) { var k = katOf(x.b.name); return '<button data-s="' + i + '"><span>' + esc(x.b.name) + '</span><span>' + (k ? D.katName(k) : '-') + '</span></button>'; }).join(''); box._r = r;
   }
+  function upd() { var x = document.getElementById('svX'), c = document.getElementById('svC'); if (x) x.innerHTML = extraHtml(); if (c) c.textContent = cntTxt(); marks(); }
   function toggle(n) { var i = F.blok.indexOf(n); if (i >= 0) F.blok.splice(i, 1); else F.blok.push(n); }
   function onInput(e) {
     var t = e.target; if (t.id === 'iBl') { sq = t.value; sug(); var dv = document.getElementById('svD'); if (dv) dv.innerHTML = dueHtml(); return; }
@@ -70,11 +79,11 @@
     var t = e.target.closest ? e.target.closest('button') : null; if (!t) { if (e.target === root) close(); return; }
     var g = function (n) { return t.getAttribute(n); };
     if (g('data-h')) { F.hasil = g('data-h'); render(); return; }
-    if (g('data-bx') != null) { F.blok.splice(+g('data-bx'), 1); render(); return; }
-    if (g('data-dn') != null) { var dx = dueList()[+g('data-dn')]; if (dx) toggle(dx.n); render(); return; }
-    if (g('data-da')) { dueList().forEach(function (x) { if (F.blok.indexOf(x.n) < 0) F.blok.push(x.n); }); render(); return; }
-    if (g('data-dc')) { dueList().forEach(function (x) { var k = F.blok.indexOf(x.n); if (k >= 0) F.blok.splice(k, 1); }); render(); return; }
-    if (g('data-s') != null) { var r = document.getElementById('iSg')._r[+g('data-s')]; if (r) { toggle(r.b.name); render(); } return; }
+    if (g('data-bx') != null) { F.blok.splice(+g('data-bx'), 1); document.getElementById('svD').innerHTML = dueHtml(); upd(); return; }
+    if (g('data-ac')) { F.ac = !F.ac; if (sq) F.ac = true; document.getElementById('svD').innerHTML = dueHtml(); return; }
+    if (g('data-dn') != null) { var dx = dueList()[+g('data-dn')]; if (dx) { toggle(dx.n); t.classList.toggle('on', F.blok.indexOf(dx.n) >= 0); upd(); } return; }
+    if (g('data-all')) { var ls = dueList(), allOn = ls.length && ls.every(function (x) { return F.blok.indexOf(x.n) >= 0; }); ls.forEach(function (x) { var k = F.blok.indexOf(x.n); if (allOn) { if (k >= 0) F.blok.splice(k, 1); } else if (k < 0) F.blok.push(x.n); }); if (ls.length && !F.ac) F.ac = true; document.getElementById('svD').innerHTML = dueHtml(); upd(); return; }
+    if (g('data-s') != null) { var r = document.getElementById('iSg')._r[+g('data-s')]; if (r) { toggle(r.b.name); document.getElementById('iBl').value = ''; sq = ''; sug(); document.getElementById('svD').innerHTML = dueHtml(); upd(); } return; }
     if (g('data-pick')) { pick(); return; }
     if (g('data-close')) { close(); return; }
     if (g('data-del')) { del(); return; }
@@ -99,8 +108,15 @@
       D.logAdd('Ubah survei', e.blok + ' — Sebelum: ' + before + '  |  Sesudah: ' + D.survText(e), [e.blok]); D.saveSurv().then(function () { done('Survei diubah'); }); return;
     }
     if (!F.blok.length) { HP.toast('Pilih minimal 1 blok'); return; }
-    var ok = [], skip = [];
-    F.blok.forEach(function (n) { var k = katOf(n); if (k) ok.push([n, k]); else skip.push(n); });
+    var ok = [], skip = [], why = [];
+    F.blok.forEach(function (n) {
+      var k = katOf(n); if (!k) { skip.push(n); return; }
+      var A = HP.warna.info(n);
+      if (A.ulW) why.push(D.nb(n) + ': pekerjaan ulang tidak disurvei');
+      else if (A.svNow) why.push(D.nb(n) + ': sudah disurvei ' + D.dmy(A.svNow.tgl) + ', ubah lewat riwayat blok');
+      else ok.push([n, k]);
+    });
+    if (why.length) { HP.toast(why.slice(0, 2).join('; ') + (why.length > 2 ? ' (+' + (why.length - 2) + ')' : ''), 4500); return; }
     if (!ok.length) { HP.toast('Blok belum punya pekerjaan Post 1-3'); return; }
     ok.forEach(function (x) { var e = D.addSurv(x[0], x[1], F.tgl, F.hasil, pct, F.sebab); D.logAdd('Survei', x[0] + ': ' + D.survText(e), [x[0]]); });
     D.saveSurv().then(function () { done('Survei tersimpan (' + ok.length + ' blok)' + (skip.length ? ', dilewati: ' + skip.join(', ') : '')); });

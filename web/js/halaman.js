@@ -46,7 +46,7 @@
     function list() {
       var q = nk(o.querySelector('#ptQ').value), all = HP.blocks(), L = o.querySelector('#ptL'); if (!q) { L.innerHTML = '<div class="muted">Ketik nomor blok untuk mencari.</div>'; return; }
       var r = all.filter(function (b) { return nk(b.name).indexOf(q) >= 0; }).slice(0, 30);
-      L.innerHTML = r.length ? r.map(function (b) { return '<button class="hi lo nb" data-t="' + all.indexOf(b) + '">' + esc(b.name) + ' \u00B7 ' + HP.fmtHa(b) + ' ha \u00B7 ' + D.worksOf(b.name).length + ' catatan</button>'; }).join('') : '<div class="muted">Tidak ada blok yang cocok.</div>';
+      L.innerHTML = r.length ? r.map(function (b) { return '<button class="hi lo nb" data-t="' + all.indexOf(b) + '">' + esc(HP.D.nb(b.name)) + ' \u00B7 ' + HP.fmtHa(b) + ' ha \u00B7 ' + D.worksOf(b.name).length + ' catatan</button>'; }).join('') : '<div class="muted">Tidak ada blok yang cocok.</div>';
     }
     list(); o.querySelector('#ptQ').oninput = list; setTimeout(function () { o.querySelector('#ptQ').focus(); }, 80);
     o.onclick = function (e) {
@@ -67,7 +67,7 @@
     if (!r.length) h += '<div class="muted" style="padding:10px">Tidak ada.</div>';
     r.forEach(function (x) { (byN[x.b.name] = byN[x.b.name] || []).push(x); });
     Object.keys(byN).forEach(function (n) {
-      h += '<div class="gh">' + esc(n) + ' <small>(' + byN[n].length + ' catatan)</small></div><button class="btn sec lmv" data-ma="' + esc(n) + '">Pindah semua riwayat ' + esc(n) + ' ke blok lain</button>';
+      h += '<div class="gh">' + esc(HP.D.nb(n)) + ' <small>(' + byN[n].length + ' catatan)</small></div><button class="btn sec lmv" data-ma="' + esc(n) + '">Pindah semua riwayat ' + esc(n) + ' ke blok lain</button>';
       byN[n].forEach(function (x, i) {
         h += '<div class="hi lo"><button class="nb" data-we="' + x.w.id + '" data-bn="' + esc(n) + '">' + D.dmy(x.w.tgl) + ' \u00B7 ' + esc(D.katName(x.w.kat)) + ' \u00B7 ' + D.caraName(x.w.cara) + ' \u00B7 ' + (x.w.jenis === 'rcn' ? 'Rencana' : 'Dikerjakan') + ' \u00B7 ' + D.fmt(x.b.ha) + ' ha</button><button class="btn sec" data-m1="' + x.w.id + '|' + esc(n) + '">Pindah</button></div>';
       });
@@ -119,7 +119,7 @@
     h += '<div class="gh">Nama ganda (' + st.dups.length + ')</div>';
     if (!st.dups.length) h += '<div class="muted">Tidak ada.</div>';
     st.dups.forEach(function (x) {
-      h += '<div class="ck"><b>' + esc(x.name) + '</b> <small>' + x.parts.length + ' bagian \u00B7 ' + (x.wrong ? '<span class="rd">berjauhan ' + x.far + ' m, kemungkinan salah nama</span>' : x.touch ? 'bersinggungan / bertumpuk' : 'berdekatan ' + x.far + ' m') + '</small>';
+      h += '<div class="ck"><b>' + esc(HP.D.nb(x.name)) + '</b> <small>' + x.parts.length + ' bagian \u00B7 ' + (x.wrong ? '<span class="rd">berjauhan ' + x.far + ' m, kemungkinan salah nama</span>' : x.touch ? 'bersinggungan / bertumpuk' : 'berdekatan ' + x.far + ' m') + '</small>';
       x.parts.forEach(function (b, i) { h += '<button class="hi lo" data-z="' + esc(b.name) + '|' + i + '"><span>Bagian ' + (i + 1) + ' \u00B7 ' + HP.fmtHa(b) + ' ha \u00B7 ' + b.pts.length + ' titik</span><span>' + HP.ic('chev') + '</span></button>'; });
       h += '</div>';
     });
@@ -127,18 +127,18 @@
     h += '<div class="gh">Riwayat tanpa blok (' + st.orphans + ' blok, ' + orp.length + ' catatan)</div>' + (orp.length ? '<button class="btn sec lmv" data-ol="1">Buka dan pindahkan ke blok lain</button>' : '');
     if (!orp.length) h += '<div class="muted">Tidak ada.</div>';
     orp.forEach(function (x) {
-      if (x.b.name !== last) { last = x.b.name; h += '<div class="ck"><b>' + esc(last) + '</b></div>'; }
+      if (x.b.name !== last) { last = x.b.name; h += '<div class="ck"><b>' + esc(HP.D.nb(last)) + '</b></div>'; }
       h += '<div class="hi lo"><span>' + D.dmy(x.w.tgl) + ' \u00B7 ' + esc(D.katName(x.w.kat)) + ' \u00B7 ' + D.caraName(x.w.cara) + ' \u00B7 ' + (x.w.jenis === 'rcn' ? 'Rencana' : 'Dikerjakan') + ' \u00B7 ' + D.fmt(x.b.ha) + ' ha</span></div>';
     });
     h += '<div class="gh">Ada di PDF, tidak ada di data (' + st.pdfOnly + ')</div>' + (st.pdfOnly ? '<div class="ck">' + esc(pdfLeft().join(', ')) + '</div>' : '<div class="muted">Tidak ada, atau belum dicek. Jalankan Menu \u203A Peta PDF \u203A Ambil luas dari PDF.</div>');
-    h += '<div class="gh">Ditolak saat impor terakhir (' + st.rej + ')</div>' + (st.rej ? c.rejected.map(function (r) { return '<div class="hi lo"><span>' + esc(r.name) + ' \u00B7 ' + esc(r.why) + '</span></div>'; }).join('') : '<div class="muted">Tidak ada.</div>');
+    h += '<div class="gh">Ditolak saat impor terakhir (' + st.rej + ')</div>' + (st.rej ? c.rejected.map(function (r) { return '<div class="hi lo"><span>' + esc(HP.D.nb(r.name)) + ' \u00B7 ' + esc(r.why) + '</span></div>'; }).join('') : '<div class="muted">Tidak ada.</div>');
     var na = HP.blocks().filter(function (b) { return b.hs !== 'pdf' && b.hs !== 'hzt'; });
-    h += '<div class="gh">Tanpa luas dari PDF (' + na.length + ')</div>' + (na.length ? '<div class="muted">Ketuk nomor untuk membuka blok di peta.</div><div class="chps">' + na.map(function (b) { return '<button class="chp" data-nb="' + HP.blocks().indexOf(b) + '">' + esc(b.name) + '</button>'; }).join('') + '</div>' : '<div class="muted">Semua blok memakai luas PDF.</div>');
+    h += '<div class="gh">Tanpa luas dari PDF (' + na.length + ')</div>' + (na.length ? '<div class="muted">Ketuk nomor untuk membuka blok di peta.</div><div class="chps">' + na.map(function (b) { return '<button class="chp" data-nb="' + HP.blocks().indexOf(b) + '">' + esc(HP.D.nb(b.name)) + '</button>'; }).join('') + '</div>' : '<div class="muted">Semua blok memakai luas PDF.</div>');
     pb.innerHTML = h;
     function delList() {
       var q = (pb.querySelector('#ckQ').value || '').replace(/\s+/g, '').toUpperCase(), all = HP.blocks(), r = all.filter(function (b) { return !q || String(b.name).replace(/\s+/g, '').toUpperCase().indexOf(q) >= 0; }), L = pb.querySelector('#ckL');
       if (!q) { L.innerHTML = ''; return; }
-      var m = r.slice(0, 30).map(function (b) { var i = all.indexOf(b); return '<div class="hi lo"><button class="nb" data-nb="' + i + '">' + esc(b.name) + ' \u00B7 ' + HP.fmtHa(b) + ' ha \u00B7 ' + D.worksOf(b.name).length + ' catatan</button><button class="btn dng" data-d="' + i + '">Hapus</button></div>'; }).join('');
+      var m = r.slice(0, 30).map(function (b) { var i = all.indexOf(b); return '<div class="hi lo"><button class="nb" data-nb="' + i + '">' + esc(HP.D.nb(b.name)) + ' \u00B7 ' + HP.fmtHa(b) + ' ha \u00B7 ' + D.worksOf(b.name).length + ' catatan</button><button class="btn dng" data-d="' + i + '">Hapus</button></div>'; }).join('');
       L.innerHTML = m || '<div class="muted">Tidak ada blok yang cocok.</div>';
       if (r.length > 30) L.innerHTML += '<div class="muted">Menampilkan 30 dari ' + r.length + '. Ketik lebih lengkap untuk mempersempit.</div>';
     }
@@ -156,7 +156,7 @@
         var b = HP.blocks()[+dl.getAttribute('data-d')]; if (!b) return;
         if (HP.hanz && HP.hanz.isOpen && HP.hanz.isOpen()) { HP.toast('Keluar dari Peta periksa dahulu'); return; }
         var n = D.worksOf(b.name).length;
-        HP.dlg('Hapus blok ' + b.name + '?', 'CEK.DEL', 'Menu \u203A Cek blok \u203A Hapus blok', '<p>Blok <b>' + esc(b.name) + '</b> (' + HP.fmtHa(b) + ' ha) dihapus dari peta. Riwayat (' + n + ' catatan pekerjaan, survei, status, kolase) <b>tetap tersimpan</b> di Riwayat tanpa blok.</p>', [{ t: 'Hapus blok', v: 'ok', c: 'dng' }, { t: 'Batal', v: 'no' }]).then(function (v) { if (v === 'ok') HP.blok.remove(b).then(function () { openCek(); }); });
+        HP.dlg('Hapus blok ' + b.name + '?', 'CEK.DEL', 'Menu \u203A Cek blok \u203A Hapus blok', '<p>Blok <b>' + esc(HP.D.nb(b.name)) + '</b> (' + HP.fmtHa(b) + ' ha) dihapus dari peta. Riwayat (' + n + ' catatan pekerjaan, survei, status, kolase) <b>tetap tersimpan</b> di Riwayat tanpa blok.</p>', [{ t: 'Hapus blok', v: 'ok', c: 'dng' }, { t: 'Batal', v: 'no' }]).then(function (v) { if (v === 'ok') HP.blok.remove(b).then(function () { openCek(); }); });
         return;
       }
       var bc = e.target.closest && e.target.closest('[data-bc]'); if (bc) { D.cek.bentrok = []; D.saveCek(); openCek(); return; }

@@ -81,7 +81,7 @@
       if (!op) return;
       g.works.forEach(function (w) {
         h += '<div class="kw2"><div class="kt"><i class="kd" style="background:' + (D.set.stage[w.kat] || D.ekCol(w.kat)) + '"></i><b>' + esc(D.katName(w.kat)) + '</b> · ' + esc(D.caraName(w.cara)) + (w.sub ? ' · ' + esc(w.sub) : '') + (w.cara === 'manual' && w.tenaga ? ' · ' + w.tenaga + ' orang' : '') + '</div><div class="kb">' +
-          (w.blok.length ? w.blok.map(function (b) { return '<button class="chip" data-we="' + w.id + '" data-bn="' + esc(b.name) + '"><b>' + esc(b.name) + '</b> ' + D.fmt(b.ha) + ' ha</button>'; }).join('') : '<button class="chip" data-we="' + w.id + '" data-bn=""><b>' + esc(w.lok || 'tanpa blok') + '</b> ' + (w.ex ? D.fmt(w.ex.v) + (w.ex.sat === 'm' ? ' m' : ' ha') : '') + '</button>') + (w.lok && w.blok.length ? '<small class="muted"> ' + esc(w.lok) + '</small>' : '') + '</div></div>';
+          (w.blok.length ? w.blok.map(function (b) { return '<button class="chip" data-we="' + w.id + '" data-bn="' + esc(b.name) + '"><b>' + esc(HP.D.nb(b.name)) + '</b> ' + D.fmt(b.ha) + ' ha</button>'; }).join('') : '<button class="chip" data-we="' + w.id + '" data-bn=""><b>' + esc(w.lok || 'tanpa blok') + '</b> ' + (w.ex ? D.fmt(w.ex.v) + (w.ex.sat === 'm' ? ' m' : ' ha') : '') + '</button>') + (w.lok && w.blok.length ? '<small class="muted"> ' + esc(w.lok) + '</small>' : '') + '</div></div>';
       });
       h += '<button class="btn sec kvp" data-vp="' + esc(g.key) + '">Lihat di peta</button>';
     });

@@ -177,12 +177,17 @@
     hit.forEach(function (h) {
       var it = h[0], x = h[1], c = colOf(x.key); used[x.key] = 1; path(it);
       if (x.rcn) { hasR = true; ctx.fillStyle = HP.warna.rgba(c, 0.3); ctx.fill(); ctx.save(); ctx.clip(); ctx.strokeStyle = c; ctx.lineWidth = 2; var bb = it.bb, p0 = px([bb[0], bb[3]]), p1 = px([bb[2], bb[1]]); for (var i = p0[0] - (p1[1] - p0[1]); i < p1[0]; i += 7) { ctx.beginPath(); ctx.moveTo(i, p1[1]); ctx.lineTo(i + (p1[1] - p0[1]), p0[1]); ctx.stroke(); } ctx.restore(); path(it); }
-      else { ctx.fillStyle = HP.warna.rgba(c, 0.85); ctx.fill(); }
+      else {
+        ctx.fillStyle = HP.warna.rgba(c, 0.85); ctx.fill();
+        var AI = HP.warna.info(it.b.name);   // survei Ulang yang belum selesai diulang: arsir tebal arah silang + huruf U
+        if (AI && AI.pend[x.k]) { x.ul = true; ctx.save(); ctx.clip(); ctx.strokeStyle = 'rgba(17,24,39,.7)'; ctx.lineWidth = 4; var b2 = it.bb, q0 = px([b2[0], b2[3]]), q1 = px([b2[2], b2[1]]), hh = q1[1] - q0[1]; for (var j = q0[0]; j < q1[0] + hh; j += 10) { ctx.beginPath(); ctx.moveTo(j, q0[1]); ctx.lineTo(j - hh, q1[1]); ctx.stroke(); } ctx.restore(); path(it); }
+      }
       ctx.lineWidth = 1.6; ctx.strokeStyle = '#111827'; ctx.stroke();
     });
+    hit.forEach(function (h) { if (!h[1].ul) return; var it = h[0], pw = (it.bb[2] - it.bb[0]) / s, ph = (it.bb[3] - it.bb[1]) / s, fz = Math.max(14, Math.min(40, Math.min(pw, ph) * 0.5)), p = px(it.c); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.font = 'bold ' + fz + 'px sans-serif'; ctx.lineWidth = fz / 4; ctx.strokeStyle = '#fff'; ctx.strokeText('U', p[0], p[1]); ctx.fillStyle = '#111827'; ctx.fillText('U', p[0], p[1]); });
     if (C.nomor) {
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#111827'; var fs = Math.max(5, +C.fs || 12); ctx.font = 'bold ' + fs + 'px sans-serif';
-      hit.forEach(function (h) { var it = h[0], nm = it.b.name, pw = (it.bb[2] - it.bb[0]) / s, ph = (it.bb[3] - it.bb[1]) / s; if (ctx.measureText(nm).width > pw * 1.05 || fs * 1.1 > ph) return; var p = px(it.c); ctx.fillText(nm, p[0], p[1]); });
+      hit.forEach(function (h) { var it = h[0], nm = D.nb(it.b.name), pw = (it.bb[2] - it.bb[0]) / s, ph = (it.bb[3] - it.bb[1]) / s; if (ctx.measureText(nm).width > pw * 1.05 || fs * 1.1 > ph) return; var p = px(it.c); ctx.fillText(nm, p[0], p[1]); });
     }
     // huruf A/B/C: satu per kelompok blok bersentuhan, di tengah kelompok (blok sendiri: di tengah blok)
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
@@ -274,7 +279,7 @@
         ctx.fillText(nmOf(k) + '  -  ' + fmt(st.grp[k]) + ' ha  -  ' + L.length + ' blok' + (first ? '' : '  (lanjutan)'), 92, y + 26); y += 72; first = false;
         while (i < L.length && y + rh <= H - 60) {
           for (var c = 0; c < cols && i < L.length; c++, i++) {
-            var it = L[i], x = it[1], t = it[0] + '   ' + (x.rcn ? x.w.tgl.slice(5, 7) + '-' + D.abc(x.w.tgl) : dmy(x.w.tgl).slice(0, 5));
+            var it = L[i], x = it[1], t = D.nb(it[0]) + '   ' + (x.rcn ? x.w.tgl.slice(5, 7) + '-' + D.abc(x.w.tgl) : dmy(x.w.tgl).slice(0, 5));
             ctx.fillStyle = (Math.floor((y - 100) / rh) % 2) ? '#F9FAFB' : '#fff'; ctx.fillRect(40 + c * cw, y - 26, cw, rh); ctx.fillStyle = '#111827'; ctx.font = '23px sans-serif'; ctx.fillText(t, 48 + c * cw, y);
           }
           y += rh;
@@ -290,7 +295,7 @@
         ctx.fillStyle = '#111827'; ctx.font = 'bold 28px sans-serif'; ctx.fillText(D.ekName(k) + '  -  ' + fmt(sec.ek.ha[k]) + ' ha  -  ' + L.length + ' blok' + (first ? '' : '  (lanjutan)'), 92, y + 26); y += 72; first = false;
         while (i < L.length && y + rh <= H - 60) {
           for (var c = 0; c < cols && i < L.length; c++, i++) {
-            var it = L[i], x = it[1], t = it[0] + '   ' + (x.rcn ? x.w.tgl.slice(5, 7) + '-' + D.abc(x.w.tgl) : dmy(x.w.tgl).slice(0, 5));
+            var it = L[i], x = it[1], t = D.nb(it[0]) + '   ' + (x.rcn ? x.w.tgl.slice(5, 7) + '-' + D.abc(x.w.tgl) : dmy(x.w.tgl).slice(0, 5));
             ctx.fillStyle = (Math.floor((y - 100) / rh) % 2) ? '#F9FAFB' : '#fff'; ctx.fillRect(40 + c * cw, y - 26, cw, rh); ctx.fillStyle = '#111827'; ctx.font = '23px sans-serif'; ctx.fillText(t, 48 + c * cw, y);
           }
           y += rh;
@@ -345,7 +350,6 @@
     h += '<div class="gh">Isi cetakan</div><div class="cks">' + cb('rcn', 'Rencana kerja', C.rcn) + cb('krj', 'Hasil kerja', C.krj) + '</div>';
     h += '<div class="gh">Tahap</div><div class="cks">' + NM.map(function (x, i) { return '<label class="ck"><input type="checkbox" data-st="' + i + '"' + (C.st[i] ? ' checked' : '') + '> <span><i class="kd" style="background:' + D.set.stage[STG[i]] + '"></i>' + x + '</span></label>'; }).join('') + '</div>';
     h += '<div class="gh">Periode</div><div class="g2"><label>Dari<input type="date" data-d="from" value="' + C.from + '"></label><label>Sampai<input type="date" data-d="to" value="' + C.to + '"></label></div>';
-    h += '<div class="gh">Tampilan</div><div class="seg"><button data-o="gabung:1" class="' + (C.gabung ? 'on' : '') + '">Gabung</button><button data-o="gabung:0" class="' + (!C.gabung ? 'on' : '') + '">Pisah</button></div>';
     h += '<div class="seg" style="margin-top:8px"><button data-o="warna:tahap" class="' + (C.warna === 'tahap' ? 'on' : '') + '">Warna per tahap</button><button data-o="warna:grup" class="' + (C.warna === 'grup' ? 'on' : '') + '">Per kelompok</button></div>';
     h += '<div class="seg" style="margin-top:8px"><button data-o="ori:p" class="' + (C.ori === 'p' ? 'on' : '') + '">Potret</button><button data-o="ori:l" class="' + (C.ori === 'l' ? 'on' : '') + '">Lanskap</button></div>';
     h += '<div class="cks" style="margin-top:8px">' + (C.warna === 'grup' ? cb('mekSendiri', 'Mekanis sebagai kelompok sendiri', C.mekSendiri) : '') + (HP.filt.active() ? cb('filter', 'Ikut filter peta yang aktif', C.filter) : '') + cb('fit', 'Peta pas ke blok yang tampil', C.fit) + '</div>';
@@ -443,7 +447,7 @@
     kop: kopOpen,
     open: function () {
       if (root) close(); var KP = lsGet('hz.kop', {}), n = new Date(), a = new Date(n.getFullYear(), n.getMonth(), 1), z = new Date(n.getFullYear(), n.getMonth() + 1, 0);
-      C = { rcn: true, krj: true, st: [true, true, true, true, true], from: ymd(a), to: ymd(z), gabung: true, warna: 'tahap', mekSendiri: true, filter: true, fit: false, ori: 'p', nomor: false, judul: KP.judul || '', div: KP.div || '', pw: KP.pw || '', fs: KP.fs || 12, kem: lsGet('hz.kem', {}), ov: {}, fn: '', lay: lsGet('hz.tata2', null) };
+      C = { rcn: true, krj: true, st: [true, true, true, true, true], from: ymd(a), to: ymd(z), gabung: false, warna: 'tahap', mekSendiri: true, filter: true, fit: false, ori: 'p', nomor: false, judul: KP.judul || '', div: KP.div || '', pw: KP.pw || '', fs: KP.fs || 12, kem: lsGet('hz.kem', {}), ov: {}, fn: '', lay: lsGet('hz.tata2', null) };
       root = document.createElement('div'); root.className = 'cfm bpf inp cet'; root.setAttribute('data-bk', 'cetak'); document.body.appendChild(root);
       root.addEventListener('click', onClick); root.addEventListener('change', onChange); render();
     },

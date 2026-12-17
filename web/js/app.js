@@ -289,7 +289,7 @@
   }
   function openSheet(b) {
     var sh = $('sheet'), A = HP.warna.info(b.name), canSv = A && A.S >= 2 && (A.done || A.pend[A.S]);
-    sh.innerHTML = '<div class="phr"><h3>' + esc(b.name) + '</h3>' + (canSv ? '<button class="ab ghost" id="shSv" aria-label="Survei">' + HP.ic('check') + '</button>' : '') + '<button class="ab ghost" id="shSd" aria-label="Kirim">' + HP.ic('send') + '</button><button class="ab ghost" id="shEd" aria-label="Input pekerjaan">' + HP.ic('edit') + '</button></div><div class="r"><span>Luas</span><span>' + fmtHa(b) + ' ha</span></div>' + hist(b);
+    sh.innerHTML = '<div class="phr"><h3>' + esc(HP.D.nb(b.name)) + '</h3>' + (canSv ? '<button class="ab ghost" id="shSv" aria-label="Survei">' + HP.ic('check') + '</button>' : '') + '<button class="ab ghost" id="shSd" aria-label="Kirim">' + HP.ic('send') + '</button><button class="ab ghost" id="shEd" aria-label="Input pekerjaan">' + HP.ic('edit') + '</button></div><div class="r"><span>Luas</span><span>' + fmtHa(b) + ' ha</span></div>' + hist(b);
     sh.hidden = false; document.documentElement.classList.add('shO'); HP.blokmap.select(b); sh.scrollTop = 0;
     HP.tag(sh.querySelector('h3'), 'BLK', 'Peta \u203A Blok ' + b.name);
     sh.onclick = function (e) {
@@ -412,7 +412,7 @@
       var q = this.value.replace(/\s+/g, '').toUpperCase(), r = [];
       if (q) S.blocks.forEach(function (b) { var n = nk(b.name), k = n === q ? 0 : (n.indexOf(q) === 0 ? 1 : (n.indexOf(q) > 0 ? 2 : 9)); if (k < 9) r.push({ b: b, k: k }); });
       r.sort(function (x, y) { return x.k - y.k || nat(x.b, y.b); });
-      $('srL').innerHTML = r.slice(0, 5).map(function (x, i) { return '<button data-i="' + i + '"><span>' + esc(x.b.name) + '</span><span>' + fmtHa(x.b) + ' ha</span></button>'; }).join('');
+      $('srL').innerHTML = r.slice(0, 5).map(function (x, i) { return '<button data-i="' + i + '"><span>' + esc(HP.D.nb(x.b.name)) + '</span><span>' + fmtHa(x.b) + ' ha</span></button>'; }).join('');
       $('srL').onclick = function (e) { var t = e.target.closest ? e.target.closest('button') : null; if (!t) return; var x = r[+t.getAttribute('data-i')]; if (!x) return; $('sr').hidden = true; HP.blokmap.flash(x.b); };
     };
     var me;

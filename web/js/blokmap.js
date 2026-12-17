@@ -72,6 +72,7 @@
   }
   function hatch(it, col, cross, x0, y0, x1, y1) {
     var sp = 7, hh = y1 - y0, k; ctx.strokeStyle = col; ctx.lineWidth = 1.4; ctx.beginPath();
+    if (cross === 3) { ctx.lineWidth = 3.2; for (k = x0; k < x1 + hh; k += 9) { ctx.moveTo(k, y1); ctx.lineTo(k - hh, y0); } ctx.stroke(); return; }
     for (k = x0 - hh; k < x1; k += sp) { ctx.moveTo(k, y1); ctx.lineTo(k + hh, y0); }
     if (cross) for (k = x0; k < x1 + hh; k += sp) { ctx.moveTo(k, y1); ctx.lineTo(k - hh, y0); }
     ctx.stroke();
@@ -102,7 +103,7 @@
       if (bw < 1.5 && bh < 1.5) continue;
       pathOf(it);
       if (st.fill) { ctx.fillStyle = HP.warna.rgba(st.fill, st.alpha); ctx.fill(); }
-      if (st.hatch && bw > 8 && bh > 8) { ctx.save(); ctx.clip(); hatch(it, st.hcol, st.hatch === 2, x0, y0, x1, y1); ctx.restore(); pathOf(it); }
+      if (st.hatch && bw > 8 && bh > 8) { ctx.save(); ctx.clip(); hatch(it, st.hcol, st.hatch === 3 ? 3 : st.hatch === 2, x0, y0, x1, y1); ctx.restore(); pathOf(it); }
       if (st.bcol) {
         var tw = Math.max(1, Math.min(set.border, Math.min(bw, bh) * 0.22));
         ctx.save(); ctx.clip(); ctx.strokeStyle = st.bcol; ctx.lineWidth = tw * 2; ctx.stroke(); ctx.restore();
@@ -141,14 +142,14 @@
     for (i = 0; i < vis.length; i++) {
       var v = vis[i], c = map.latLngToContainerPoint(v.c);
       if (c.x < 0 || c.y < 0 || c.x > w || c.y > h) continue;
-      var tw = ctx.measureText(v.b.name).width + 4, gap = fs + 3, offs = [[0, 0], [0, gap], [0, -gap], [tw * 0.7, 0], [-tw * 0.7, 0], [0, 2 * gap], [0, -2 * gap]], ox = 0, oy = 0, x0, y0, hit = true, oi;
+      var tw = ctx.measureText(HP.D.nb(v.b.name)).width + 4, gap = fs + 3, offs = [[0, 0], [0, gap], [0, -gap], [tw * 0.7, 0], [-tw * 0.7, 0], [0, 2 * gap], [0, -2 * gap]], ox = 0, oy = 0, x0, y0, hit = true, oi;
       for (oi = 0; oi < offs.length && hit; oi++) {
         ox = offs[oi][0]; oy = offs[oi][1]; x0 = c.x + ox - tw / 2; y0 = c.y + oy - fs / 2 - 1; hit = false;
         for (k = 0; k < rects.length; k++) { var r = rects[k]; if (x0 < r[0] + r[2] && x0 + tw > r[0] && y0 < r[1] + r[3] && y0 + fs + 2 > r[1]) { hit = true; break; } }
       }
       if (hit) continue;
       c = { x: c.x + ox, y: c.y + oy };
-      rects.push([x0, y0, tw, fs + 2]); ctx.strokeText(v.b.name, c.x, c.y); ctx.fillText(v.b.name, c.x, c.y);
+      rects.push([x0, y0, tw, fs + 2]); ctx.strokeText(HP.D.nb(v.b.name), c.x, c.y); ctx.fillText(HP.D.nb(v.b.name), c.x, c.y);
     }
   }
   function find(lat, lng) { for (var i = 0; i < items.length; i++) { var bb = items[i].bb; if (lat < bb[0] || lat > bb[2] || lng < bb[1] || lng > bb[3]) continue; if (inPoly(lat, lng, items[i].p)) return items[i].b; } return null; }

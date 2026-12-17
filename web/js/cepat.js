@@ -193,7 +193,8 @@
                 var hc = hexRgb(o.hcol || o.fill), sp = Math.max(W * 0.003, 3), x0 = it.bb[0], y0 = it.bb[1], x1 = it.bb[2], y1 = it.bb[3], h = y1 - y0, ops = [Lib.pushGraphicsState(), Lib.moveTo(it.P[0][0], it.P[0][1])], j, t;
                 for (j = 1; j < it.P.length; j++) ops.push(Lib.lineTo(it.P[j][0], it.P[j][1]));
                 ops.push(Lib.closePath(), Lib.clip(), Lib.endPath(), Lib.setStrokingColor(rgb(hc[0], hc[1], hc[2])), Lib.setLineWidth(Math.max(0.4, bw * 0.6)));
-                for (t = x0 - h; t < x1; t += sp) { ops.push(Lib.moveTo(t, y0), Lib.lineTo(t + h, y1), Lib.stroke()); }
+                if (o.hatch === 3) { ops.push(Lib.setLineWidth(Math.max(0.9, bw * 1.6))); for (t = x0; t < x1 + h; t += sp * 1.3) { ops.push(Lib.moveTo(t, y0), Lib.lineTo(t - h, y1), Lib.stroke()); } }
+                else for (t = x0 - h; t < x1; t += sp) { ops.push(Lib.moveTo(t, y0), Lib.lineTo(t + h, y1), Lib.stroke()); }
                 if (o.hatch === 2) for (t = x0; t < x1 + h; t += sp) { ops.push(Lib.moveTo(t, y0), Lib.lineTo(t - h, y1), Lib.stroke()); }
                 ops.push(Lib.popGraphicsState()); page.pushOperators.apply(page, ops);
               }

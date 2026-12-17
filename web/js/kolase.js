@@ -46,7 +46,7 @@
     used.push([x, y, x + w * 0.55, y + 54], [x, y + h - 62, x + w * 0.34, y + h], [x + w - 66, y + h - 66, x + w, y + h]);
     ctx.font = FS + 'px sans-serif';
     vis.forEach(function (it) {
-      var pw = (it.bb[2] - it.bb[0]) / s, ph = (it.bb[3] - it.bb[1]) / s, nm = it.b.name, tw3 = ctx.measureText(nm).width, p = px(it.c);
+      var pw = (it.bb[2] - it.bb[0]) / s, ph = (it.bb[3] - it.bb[1]) / s, nm = D.nb(it.b.name), tw3 = ctx.measureText(nm).width, p = px(it.c);
       if (tw3 > pw * 0.95 || ph < FS + 4) return;
       var r = [p[0] - tw3 / 2 - 2, p[1] - FS / 2 - 2, p[0] + tw3 / 2 + 2, p[1] + FS / 2 + 2];
       if (r[0] < x + 2 || r[2] > x + w - 2 || r[1] < y + 2 || r[3] > y + h - 2) return;
@@ -85,7 +85,7 @@
     else { var cw = (aw - gx) / 2, ch = (ah - gx) / 2; cells = [[M, HEAD, cw, ch], [M + cw + gx, HEAD, cw, ch], [M, HEAD + ch + gx, cw, ch], [M + cw + gx, HEAD + ch + gx, cw, ch]]; }
     for (i = 0; i < per; i++) {
       var idx = pg * per + i; if (idx >= K.blok.length) break; c = cells[i];
-      panel(ctx, G, c[0], c[1], c[2], c[3], K.blok[idx].name, idx + 1, K.den, K.kat);
+      panel(ctx, G, c[0], c[1], c[2], c[3], D.nb(K.blok[idx].name), idx + 1, K.den, K.kat);
     }
     ctx.font = '18px sans-serif'; ctx.fillStyle = '#6B7280'; ctx.textAlign = 'center'; ctx.fillText('Dibuat dengan HZ Plant', PW / 2, PH - 14);
     return cv;
@@ -133,7 +133,7 @@
   function view() {
     var h = '<div class="ph">' + HP.ttl('b', 'Kirim kolase', 'KLS', 'Peta › Blok › Kirim kolase').replace('<b ', '<h3 ').replace('</b>', '</h3>') + '</div><div class="pb">';
     h += '<div class="bl"><label>Blok<input id="kBl" placeholder="Ketik nomor blok" autocomplete="off" autocapitalize="characters"></label><div id="kSg"></div><button class="btn sec" data-pick="1">Pilih di peta</button>';
-    K.blok.forEach(function (b, i) { h += '<div class="chip"><span class="muted">' + (i + 1) + '</span><b>' + esc(b.name) + '</b><span>' + D.fmt(b.ha) + ' ha</span><button class="x" data-bx="' + i + '" aria-label="Hapus">' + HP.ic('close') + '</button></div>'; });
+    K.blok.forEach(function (b, i) { h += '<div class="chip"><span class="muted">' + (i + 1) + '</span><b>' + esc(HP.D.nb(b.name)) + '</b><span>' + D.fmt(b.ha) + ' ha</span><button class="x" data-bx="' + i + '" aria-label="Hapus">' + HP.ic('close') + '</button></div>'; });
     h += '<div class="muted">' + K.blok.length + ' blok · ' + D.fmt(totalHa()) + ' ha · ' + Math.max(1, Math.ceil(K.blok.length / K.per)) + ' lembar</div></div>';
     var dup = K.blok.map(function (b) { var l = D.kolOf(b.name).filter(function (p) { return p.kat === K.kat; })[0]; return l ? b.name + ' (' + l.vendor + ', ' + D.dmy(l.tgl) + ')' : ''; }).filter(Boolean);
     if (dup.length) h += '<div class="warn">Sudah pernah dikirim untuk ' + esc(D.katName(K.kat)) + ': ' + esc(dup.join(', ')) + '. Tetap boleh dikirim lagi.</div>';
@@ -161,7 +161,7 @@
     var r = [], have = {}; K.blok.forEach(function (b) { have[b.name] = 1; });
     if (q) HP.blocks().forEach(function (b) { var n = b.name.replace(/\s+/g, '').toUpperCase(), k = n === q ? 0 : n.indexOf(q) === 0 ? 1 : n.indexOf(q) > 0 ? 2 : 9; if (k < 9 && !have[b.name]) r.push({ b: b, k: k }); });
     r.sort(function (a, b) { return a.k - b.k || (a.b.name < b.b.name ? -1 : 1); });
-    box.innerHTML = r.slice(0, 5).map(function (x, i) { return '<button data-s="' + i + '"><span>' + esc(x.b.name) + '</span><span>' + D.fmt(x.b.ha) + ' ha</span></button>'; }).join(''); box._r = r;
+    box.innerHTML = r.slice(0, 5).map(function (x, i) { return '<button data-s="' + i + '"><span>' + esc(HP.D.nb(x.b.name)) + '</span><span>' + D.fmt(x.b.ha) + ' ha</span></button>'; }).join(''); box._r = r;
   }
   function add(b) { if (K.blok.some(function (x) { return x.name === b.name; })) return false; K.blok.push({ name: b.name, ha: +b.ha || 0 }); return true; }
   function pick() {
@@ -169,7 +169,7 @@
     var bar = document.createElement('div'); bar.id = 'pickBar'; bar.innerHTML = HP.ttl('b', 'Pilih blok di peta', 'KLS.PLH', 'Kolase › Pilih blok di peta') + '<span id="pkN"></span><button class="btn" id="pkOk">Selesai</button>'; document.body.appendChild(bar);
     function upd() { document.getElementById('pkN').textContent = K.blok.length + ' blok'; }
     upd();
-    HP.pick = function (b) { if (!add(b)) { var i = K.blok.findIndex(function (x) { return x.name === b.name; }); K.blok.splice(i, 1); } marks(); upd(); HP.toast(b.name + ' · ' + D.fmt(b.ha) + ' ha', 1200); };
+    HP.pick = function (b) { if (!add(b)) { var i = K.blok.findIndex(function (x) { return x.name === b.name; }); K.blok.splice(i, 1); } marks(); upd(); HP.toast(HP.D.nb(b.name) + ' · ' + D.fmt(b.ha) + ' ha', 1200); };
     document.getElementById('pkOk').onclick = function () { HP.pick = null; picking = false; bar.remove(); root.style.display = ''; render(); };
   }
   function onClick(e) {

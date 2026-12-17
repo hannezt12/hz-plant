@@ -40,16 +40,23 @@
       }
     }
     // rencana yang masih berlaku: tahap lebih lanjut dari tahap berjalan
-    recs.forEach(function (x) { if (x.w.jenis === 'rcn' && STG.indexOf(x.w.kat) > A.S && (!A.plan || x.w.tgl > A.plan.tgl)) A.plan = x.w; });
+    recs.forEach(function (x) { if (x.w.jenis !== 'rcn') return; var pk = STG.indexOf(x.w.kat); if (pk <= A.S) return; var ck = A.plan ? STG.indexOf(A.plan.kat) : 9; if (pk < ck || (pk === ck && x.w.tgl > A.plan.tgl)) A.plan = x.w; });
     // selesai?
     A.done = A.S >= 0 && !A.pend[A.S] && (A.tanpa[A.S] || A.cum[A.S] >= A.area - 0.05);
     A.days = A.S >= 0 && A.last[A.S] ? Math.floor((today() - parse(A.last[A.S])) / 864e5) : -1;
     // perlu survei: Post 1-3 selesai, hari 3-10, belum disurvei sesudah pengerjaan terakhir
-    A.needSurvey = false;
-    if (A.S >= 2 && A.done && !A.tanpa[A.S] && A.lastW) {
+    A.needSurvey = false; A.svNow = null; A.ulW = false; A.svOk = false;
+    if (A.S >= 2) {
+      var lsS = A.sv && A.sv[A.S];
+      sv.forEach(function (x) { if (x.kat === STG[A.S] && x.tgl >= A.last[A.S]) A.svNow = x; });
+      // pekerjaan terakhir adalah pengulangan (sesudah survei Ulang) = tidak disurvei lagi
+      A.ulW = !!(lsS && lsS.hasil === 'ulang' && A.last[A.S] > lsS.tgl);
+      // siap tahap berikutnya: survei Berhasil atau pengulangan sudah penuh
+      A.svOk = !!((A.svNow && A.svNow.hasil === 'ok') || (A.ulW && A.done));
+    }
+    if (A.S >= 2 && A.done && !A.tanpa[A.S] && A.lastW && !A.ulW) {
       var nonchem = A.S === 2 && A.lastW.cara === 'mekanis' && A.lastW.kim === false;
-      var surveyed = sv.some(function (x) { return x.kat === STG[A.S] && x.tgl >= A.last[A.S]; });
-      if (!nonchem && !surveyed && A.days >= DU('sv0') && A.days <= DU('sv1')) A.needSurvey = true;
+      if (!nonchem && !A.svNow && A.days >= DU('sv0') && A.days <= DU('sv1')) A.needSurvey = true;
     }
     return A;
   }
@@ -61,11 +68,11 @@
     if (A.S >= 0) {
       o.bcol = D.set.month[+A.last[A.S].slice(5, 7) - 1];
       var pe = A.pend[A.S];
-      if (pe) { o.ulang = true; o.fill = st[STG[A.S]]; o.alpha = 0.22; o.hatch = pe.cum > 0 ? 2 : 1; o.hcol = st[STG[A.S]]; o.letter = 'U'; }
+      if (pe) { o.ulang = true; o.fill = st[STG[A.S]]; o.alpha = 0.22; o.hatch = 3; o.hcol = st[STG[A.S]]; o.letter = 'U'; }
       else if (!A.done) { o.fill = st[STG[A.S]]; o.alpha = 0.55; o.hatch = 2; o.hcol = st[STG[A.S]]; }
-      else if (A.tanpa[A.S] || A.days > DU('wrn')) { if (A.S + 1 <= 4) { o.fill = st[STG[A.S + 1]]; o.alpha = 0.28; } }
+      else if (A.tanpa[A.S] || A.svOk || A.days > DU('wrn')) { if (A.S + 1 <= 4) { o.fill = st[STG[A.S + 1]]; o.alpha = 0.28; } }
       else { o.fill = st[STG[A.S]]; o.alpha = 0.7; }
-      for (var k = 0; k < A.S; k++) if (A.pend[k]) { o.ulang = true; if (!o.hatch) { o.hatch = 1; o.hcol = st[STG[k]]; } if (!o.letter) o.letter = 'U'; }
+      for (var k = 0; k < A.S; k++) if (A.pend[k]) { o.ulang = true; o.hatch = 3; o.hcol = st[STG[k]]; if (!o.letter) o.letter = 'U'; }
     }
     if (A.plan) { var pk = STG.indexOf(A.plan.kat); if (!o.hatch) { o.hatch = 1; o.hcol = st[A.plan.kat]; } if (!o.letter) o.letter = D.abc(A.plan.tgl); if (!o.bcol) o.bcol = st[A.plan.kat]; }
     return o;
@@ -75,7 +82,7 @@
   // jendela 3 tahap: mulai dari tahap pertama yang belum tertutup
   function win(A) { var w = 0; while (w < 5 && closed(A, w)) w++; return w; }
   // '' = boleh; 'lewat' = sudah tertutup; 'jauh' = belum terbuka
-  function reason(name, k) { var A = info(name); if (!A) return ''; if (closed(A, k)) return 'lewat'; return k > win(A) + 2 ? 'jauh' : ''; }
+  function reason(name, k, rc) { var A = info(name); if (!A) return ''; if (closed(A, k)) return 'lewat'; return !rc && k > win(A) + 2 ? 'jauh' : ''; }
   function addDays(t, n) { var d = parse(t); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
   // rencana tahap k pada tanggal tgl harus >= 7 hari setelah tanggal terakhir tahap-tahap sebelumnya (dikerjakan bila ada, rencana bila belum); '' = boleh, selain itu tanggal paling cepat
   function gap(name, k, tgl) {
@@ -87,12 +94,22 @@
     }
     if (!ref) return ''; var min = addDays(ref, DU('gap')); return tgl < min ? min : '';
   }
-  function passed(name, k) { return reason(name, k) !== ''; }
+  // aturan rantai rencana (tidak dibatasi durasi): tahap k perlu rencana/pekerjaan/tanpa tahap k-1, dan tanggalnya sesudah tahap k-1
+  var NM = ['Pre', 'Spot', 'Post 1', 'Post 2', 'Post 3'];
+  function dmy(t) { var a = t.split('-'); return a[2] + '/' + a[1] + '/' + a[0]; }
+  function planCheck(name, k, tgl) {
+    var A = info(name); if (!A || k < 1) return ''; var j = k - 1, ref = '', has = j < A.S || A.tanpa[j];
+    A.recs.forEach(function (x) { if (STG.indexOf(x.w.kat) === j) { has = true; if (x.w.tgl > ref) ref = x.w.tgl; } });
+    if (!has) return 'belum ada rencana ' + NM[j];
+    if (ref && tgl && tgl <= ref) return 'tanggal harus sesudah ' + NM[j] + ' (' + dmy(ref) + ')';
+    return '';
+  }
+  function passed(name, k, rc) { return reason(name, k, rc) !== ''; }
   // tahap terkunci untuk sekumpulan blok: terkunci bila tidak boleh untuk SEMUA blok
-  function lock(names) {
+  function lock(names, rc) {
     var lk = [true, true, true, true, true];
     if (!names.length) return [false, false, false, false, false];
-    names.forEach(function (n) { for (var k = 0; k < 5; k++) if (!passed(n, k)) lk[k] = false; });
+    names.forEach(function (n) { for (var k = 0; k < 5; k++) if (!passed(n, k, rc)) lk[k] = false; });
     return lk;
   }
   // jumlah ha per tahap: rencana dan dikerjakan, untuk blok yang lolos fn
@@ -109,7 +126,7 @@
   HP.warna = {
     build: build,
     get: function (blk) { var n = blk.name; if (!(n in cache)) cache[n] = calc(blk); return cache[n]; },
-    info: info, gap: gap, lock: lock, passed: passed, reason: reason, stats: stats, analyze: analyze, STG: STG,
+    info: info, gap: gap, planCheck: planCheck, lock: lock, passed: passed, reason: reason, stats: stats, analyze: analyze, STG: STG,
     rgba: hexA
   };
 })();

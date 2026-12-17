@@ -92,13 +92,39 @@
     return r;
   };
   D.addWork = function (w) { w.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); w.at = Date.now(); D.works.push(w); return D.saveWorks(); };
-  D.delWork = function (id) { D.works = D.works.filter(function (w) { return w.id !== id; }); return D.saveWorks(); };
+  D.delWork = function (id) { var o = D.findWork(id); D.works = D.works.filter(function (w) { return w.id !== id; }); if (o) D.planShift(o, (o.blok || []).map(function (b) { return b.name; })); return D.saveWorks(); };
+  // rencana tahap k dihapus dan tahap itu kosong untuk blok: rencana tahap berikutnya pada blok itu turun satu tahap dan lepas dari kelompoknya
+  D.planShift = function (w, names) {
+    if (!w || w.jenis !== 'rcn') return;
+    var ST = ['pre', 'spot', 'p1', 'p2', 'p3'], k = ST.indexOf(w.kat); if (k < 0 || k > 3) return;
+    var mv = {}, mvN = {}, shifted = [];
+    names.forEach(function (n) {
+      var from = D.cycleFrom(n), recs = [];
+      D.works.forEach(function (x) { if (from && x.tgl < from) return; if ((x.blok || []).some(function (b) { return b.name === n; })) recs.push(x); });
+      var have = recs.some(function (x) { var q = ST.indexOf(x.kat); return q === k || (q > k && x.jenis === 'krj') || (q === k && x.cara === 'tanpa'); });
+      if (have) return;
+      var later = recs.filter(function (x) { return x.jenis === 'rcn' && ST.indexOf(x.kat) > k; });
+      later.forEach(function (x) { (mv[x.id] = mv[x.id] || []).push(n); mvN[x.id] = x; });
+      if (later.length) shifted.push(n);
+    });
+    Object.keys(mv).forEach(function (id) {
+      var r = mvN[id], ns = mv[id], nw = JSON.parse(JSON.stringify(r));
+      nw.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6); nw.at = Date.now(); nw.kat = ST[ST.indexOf(r.kat) - 1];
+      nw.blok = (r.blok || []).filter(function (b) { return ns.indexOf(b.name) >= 0; });
+      r.blok = (r.blok || []).filter(function (b) { return ns.indexOf(b.name) < 0; });
+      if (!r.blok.length) D.works = D.works.filter(function (x) { return x.id !== id; });
+      D.works.push(nw);
+    });
+    if (shifted.length) D.logAdd('Rencana bergeser', 'Rencana ' + D.katName(w.kat) + ' dihapus, rencana tahap berikutnya naik satu tahap', shifted);
+  };
   D.worksOf = function (name) {
     var r = [];
     D.works.forEach(function (w) { (w.blok || []).forEach(function (b) { if (b.name === name) r.push({ w: w, b: b }); }); });
     r.sort(function (a, b) { return a.w.tgl < b.w.tgl ? 1 : a.w.tgl > b.w.tgl ? -1 : b.w.at - a.w.at; });
     return r;
   };
+  // tampilan nomor blok: 00 AA 00 / 000 AA 000 (spasi, huruf tengah kapital); pola lain apa adanya. Hanya tampilan, data tidak berubah.
+  D.nb = function (n) { var m = /^(\d{2,3})\s*([A-Za-z]{2})\s*(\d{2,3})$/.exec(String(n == null ? '' : n).trim()); return m ? m[1] + ' ' + m[2].toUpperCase() + ' ' + m[3] : String(n == null ? '' : n); };
   D.KAT = [['pre', 'Pre'], ['spot', 'Spot'], ['p1', 'Post 1'], ['p2', 'Post 2'], ['p3', 'Post 3']];
   D.katName = function (k) { if (D.isEk(k)) return D.ekName(k); for (var i = 0; i < D.KAT.length; i++) if (D.KAT[i][0] === k) return D.KAT[i][1]; return k; };
   D.abc = function (tgl) { var d = +String(tgl).slice(8, 10); return d <= 10 ? 'A' : d <= 20 ? 'B' : 'C'; };
@@ -127,7 +153,7 @@
   D.wsum = function (w, b) {
     var t = (w.jenis === 'rcn' ? 'Rencana' : 'Dikerjakan') + ' ' + D.dmy(w.tgl) + ' · ' + D.katName(w.kat) + ' · ' + D.caraName(w.cara);
     if (w.cara === 'mekanis') t += ' ' + (w.kim ? 'chemical' : 'non-chemical') + (w.impl ? ' (' + w.impl + ')' : '');
-    if (b) t += ' · ' + b.name + ' ' + D.fmt(b.ha) + ' ha';
+    if (b) t += ' · ' + D.nb(b.name) + ' ' + D.fmt(b.ha) + ' ha';
     if (w.lok) t += ' · lokasi ' + w.lok;
     if (w.ex && !(w.blok || []).length) t += ' · ' + D.fmt(w.ex.v) + (w.ex.sat === 'm' ? ' m' : ' ha');
     if (w.pengawas) t += ' · pengawas ' + w.pengawas;
@@ -148,6 +174,7 @@
     D.logAdd('Hapus catatan', D.wsum(w, b), [name]);
     w.blok = w.blok.filter(function (x) { return x.name !== name; });
     if (!w.blok.length) D.works = D.works.filter(function (x) { return x.id !== id; });
+    D.planShift(w, [name]);
     return D.saveWorks();
   };
   D.delWorkBlocks = function (id, names) {
@@ -156,6 +183,7 @@
     if (!names.length) D.logAdd('Hapus catatan', D.wsum(w), []);
     w.blok = w.blok.filter(function (x) { return names.indexOf(x.name) < 0; });
     if (!w.blok.length) D.works = D.works.filter(function (x) { return x.id !== id; });
+    D.planShift(w, names);
     return D.saveWorks();
   };
   // ubah paket: nw.blok = blok yang ikut diubah; blok lain di catatan lama tetap berdata lama (catatan dipecah)

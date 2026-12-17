@@ -13,10 +13,10 @@
     if (F.type === 'tanam') h += '<div class="muted">Tanam menjadikan status PC setelah ada catatan Pre pada atau setelah bulan ini.</div>';
     if (F.type === 'tebang') h += '<div class="muted">Tebang menaikkan status (PC jadi RC1, RC1 jadi RC2, dst) setelah ada catatan Pre pada atau setelah bulan ini. Tebang lalu tanam ulang: catat Tebang, lalu Tanam.</div>';
     if (F.type === 'awal') h += '<div class="muted">Status awal diisi sekali untuk blok yang sudah berjalan: status sekarang dan bulan tanam atau tebang terakhirnya.</div>';
-    if (editing) h += '<div class="chip"><b>' + esc(editing.blok) + '</b></div>';
+    if (editing) h += '<div class="chip"><b>' + esc(HP.D.nb(editing.blok)) + '</b></div>';
     else {
       h += '<div class="bl"><label>Blok<input id="iBl" placeholder="Ketik nomor blok" autocomplete="off" autocapitalize="characters"></label><div id="iSg"></div><button class="btn sec" data-pick="1">Pilih di peta</button>';
-      F.blok.forEach(function (n, i) { h += '<div class="chip"><b>' + esc(n) + '</b><span class="muted" style="flex:1;padding-left:8px">' + esc(D.stText(n)) + '</span><button class="x" data-bx="' + i + '" aria-label="Hapus">' + HP.ic('close') + '</button></div>'; });
+      F.blok.forEach(function (n, i) { h += '<div class="chip"><b>' + esc(HP.D.nb(n)) + '</b><span class="muted" style="flex:1;padding-left:8px">' + esc(D.stText(n)) + '</span><button class="x" data-bx="' + i + '" aria-label="Hapus">' + HP.ic('close') + '</button></div>'; });
       h += '<div class="muted">' + F.blok.length + ' blok dipilih</div></div>';
     }
     return '<div class="ph">' + ttl + '</div><div class="pb">' + h + '</div><div class="pf">' + (editing ? '<div class="g3f"><button class="btn sec" data-close="1">Batal</button><button class="btn dng" data-del="1">Hapus</button><button class="btn" data-save="1">Simpan</button></div>' : '<div class="g2"><button class="btn sec" data-close="1">Batal</button><button class="btn" data-save="1">Simpan</button></div>') + '</div>';
@@ -28,7 +28,7 @@
     var q = (document.getElementById('iBl').value || '').replace(/\s+/g, '').toUpperCase(), r = [], have = {}; F.blok.forEach(function (n) { have[n] = 1; });
     if (q) HP.blocks().forEach(function (b) { var n = b.name.replace(/\s+/g, '').toUpperCase(), k = n === q ? 0 : n.indexOf(q) === 0 ? 1 : n.indexOf(q) > 0 ? 2 : 9; if (k < 9 && !have[b.name]) r.push({ b: b, k: k }); });
     r.sort(function (a, b) { return a.k - b.k || (a.b.name < b.b.name ? -1 : 1); });
-    box.innerHTML = r.slice(0, 5).map(function (x, i) { return '<button data-s="' + i + '"><span>' + esc(x.b.name) + '</span><span>' + esc(D.stText(x.b.name)) + '</span></button>'; }).join(''); box._r = r;
+    box.innerHTML = r.slice(0, 5).map(function (x, i) { return '<button data-s="' + i + '"><span>' + esc(HP.D.nb(x.b.name)) + '</span><span>' + esc(D.stText(x.b.name)) + '</span></button>'; }).join(''); box._r = r;
   }
   function toggle(n) { var i = F.blok.indexOf(n); if (i >= 0) F.blok.splice(i, 1); else F.blok.push(n); }
   function onInput(e) { var t = e.target; if (t.id === 'iBl') { sug(); return; } var f = t.getAttribute('data-f'); if (f) F[f] = t.value; }
@@ -48,7 +48,7 @@
     var bar = document.createElement('div'); bar.id = 'pickBar'; bar.innerHTML = HP.ttl('b', 'Pilih blok di peta', 'STS.PLH', 'Menu › Status tanaman › Pilih blok di peta') + '<span id="pkN"></span><button class="btn" id="pkOk">Selesai</button>'; document.body.appendChild(bar);
     function upd() { document.getElementById('pkN').textContent = F.blok.length + ' blok'; }
     upd();
-    HP.pick = function (b) { toggle(b.name); marks(); upd(); HP.toast(b.name + ' · ' + D.stText(b.name), 1600); };
+    HP.pick = function (b) { toggle(b.name); marks(); upd(); HP.toast(HP.D.nb(b.name) + ' · ' + D.stText(b.name), 1600); };
     document.getElementById('pkOk').onclick = function () { HP.pick = null; picking = false; bar.remove(); root.style.display = ''; render(); };
   }
   function save() {
