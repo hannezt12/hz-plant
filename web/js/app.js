@@ -114,14 +114,46 @@
     var ks = r.keys.slice(0, 6); if (!ks.length) throw new Error('GeoJSON tanpa properti nama blok');
     return HP.dlg('Pilih properti nama blok', 'IMP.GJ', 'Menu \u203A Import blok (hztrip) \u203A Pilih properti nama blok', '<p>Properti mana yang berisi nomor blok? Contoh isi: ' + esc(ks.map(function (k) { return k + '=' + String(r.out[0].pr[k]); }).join('; ')) + '</p>', ks.map(function (k) { return { t: esc(k), v: k }; }).concat([{ t: 'Batal', v: '' }])).then(function (k) { return k ? go(k) : false; });
   }
+  // ---------- berkas data blok .hztrip (terenkripsi) ----------
+  var MK = 'fe63dbcc65555f8c992dc2878110277724fc0330536055745712277a1003a97b';
+  var MSG_OLD = 'File sudah kedaluwarsa. Pakai file terbaru dari HZ Trip.', MSG_NEW = 'Berkas dari versi HZ Trip yang lebih baru. Perbarui aplikasi.';
+  function ex(m) { var e = new Error(m); e.exact = true; return e; }
+  function hexU8(h) { var u = new Uint8Array(h.length / 2), i; for (i = 0; i < u.length; i++) u[i] = parseInt(h.substr(i * 2, 2), 16); return u; }
+  function hourKey(hn) {
+    return crypto.subtle.importKey('raw', hexU8(MK), 'HKDF', false, ['deriveKey']).then(function (k) {
+      return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new TextEncoder().encode('HZTRIP-BLOK-v1'), info: new TextEncoder().encode('hour:' + hn) }, k, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    });
+  }
+  function gunzip(u8) { return new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer().then(function (b) { return new Uint8Array(b); }); }
+  function isHzt(u8) { return u8.length > 2 && u8[0] === 0x48 && u8[1] === 0x5A && u8[2] === 0x54; }
+  function unpackHzt(u8) {
+    if (u8.length < 34 || !isHzt(u8)) return Promise.reject(ex(MSG_OLD));
+    if (u8[3] !== 1) return Promise.reject(ex(MSG_NEW));
+    var hdr = u8.slice(0, 5), iv = u8.slice(5, 17), ct = u8.slice(17);
+    return hourKey(Math.floor(Date.now() / 3600000))
+      .then(function (k) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv, additionalData: hdr }, k, ct); })
+      .then(function (b) { return new Uint8Array(b); }, function () { throw ex(MSG_OLD); })
+      .then(function (b) { return hdr[4] === 1 ? gunzip(b).catch(function () { throw ex(MSG_OLD); }) : b; })
+      .then(function (b) { try { return JSON.parse(new TextDecoder().decode(b)); } catch (e) { throw ex(MSG_OLD); } });
+  }
+  HP.hzt = { unpack: unpackHzt, isHzt: isHzt };
   function importHzblok(u8, op) {
-    var isZip = u8.length > 3 && u8[0] === 0x50 && u8[1] === 0x4B;
-    return (isZip ? zipRead(u8, /\.(hzblok|geojson|json)$/i) : Promise.resolve(u8)).then(function (b) {
-      if (!b) throw new Error('Tidak ada berkas data blok (.hzblok / .geojson) di dalamnya');
+    var isZip = u8.length > 3 && u8[0] === 0x50 && u8[1] === 0x4B, get;
+    if (isZip) get = zipRead(u8, /\.hzblok$/i).then(function (old) {
+      if (old) throw ex(MSG_OLD);
+      return zipRead(u8, /\.(hztrip|geojson|json)$/i);
+    });
+    else get = Promise.resolve(u8);
+    return get.then(function (b) {
+      if (!b) throw new Error('Tidak ada berkas data blok (.hztrip / .geojson) di dalamnya');
+      if (isHzt(b)) return unpackHzt(b).then(function (d) {
+        if (!d || d.hzblok !== 1 || !Array.isArray(d.blocks)) throw ex(MSG_OLD);
+        return importObj(d, op);
+      });
       var d; try { d = JSON.parse(new TextDecoder().decode(b)); } catch (e) { throw new Error('Bukan berkas data blok'); }
       if (d && d.type && /^(FeatureCollection|Feature)$/.test(d.type)) return geoImport(d, op);
-      if (!d || d.hzblok !== 1 || !Array.isArray(d.blocks)) throw new Error('Bukan berkas .hzblok HZ Trip atau GeoJSON');
-      return importObj(d, op);
+      if (d && d.hzblok) throw ex(MSG_OLD);
+      throw new Error('Bukan berkas data blok HZ Trip atau GeoJSON');
     });
   }
   // gabung blok ke data, dicocokkan berdasarkan POSISI (bukan nama): cocok satu lawan satu = nama, bentuk, luas diperbarui dan riwayat ikut
@@ -205,7 +237,7 @@
         var u8 = new Uint8Array(ab), isPdf = u8[0] === 0x25 && u8[1] === 0x50 && u8[2] === 0x44 && u8[3] === 0x46;
         if (!isPdf) return importHzblok(u8, op);
         return HP.impor.pdf(f);
-      }).catch(function (e) { toast('Gagal: ' + (e && e.message || e)); });
+      }).catch(function (e) { toast(e && e.exact ? e.message : 'Gagal: ' + (e && e.message || e)); });
     });
     return chain;
   }
