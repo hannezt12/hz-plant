@@ -169,7 +169,7 @@
     var cl = [['Blok', st.n], ['Luas (ha)', fmt(st.ha)], ['% dari luas seluruh blok', (st.ha / (allHa() || 1) * 100).toFixed(1).replace('.', ',') + '%']];
     if (sec.id === 'gab' && C.krj && C.rcn) { var dn = 0, pl = 0; Object.keys(sec.items).forEach(function (k) { var x = sec.items[k]; if (x.rcn) pl += x.ha; else { dn += x.ha; if (x.pl) pl += x.pl.ha; } }); cl.push(['Selesai / total pekerjaan', fmt(dn) + ' / ' + fmt(dn + pl)]); }
     var top = cards(ctx, 40, y0, W - 80, cl);
-    if (opt.base) return cv;
+    if (opt.base) { ctx.strokeStyle = '#111827'; ctx.lineWidth = 2; ctx.strokeRect(40, top, W - 80, H - top - 40); return cv; }
     if (opt.mapOnly) ctx.clearRect(0, 0, W, H);
     var M = 40, bot = 40, aw = W - 2 * M, ah = H - top - bot, items = G.items.filter(function (it) { return !C.fit || sec.items[it.b.name]; });
     if (!items.length) items = G.items;
@@ -213,7 +213,7 @@
       var ks = EK.byB[it.b.name]; if (!ks) return; var p = px(it.c), fz = Math.max(16, Math.min(34, ((it.bb[3] - it.bb[1]) / s) * 0.4)); ctx.font = 'bold ' + fz + 'px sans-serif';
       ks.forEach(function (k, j) { var ex = p[0] + (j - (ks.length - 1) / 2) * fz * 0.9, ey = p[1] + fz * 0.9; ctx.lineWidth = fz * 0.42; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText('e', ex, ey); ctx.lineWidth = fz * 0.24; ctx.strokeStyle = '#fff'; ctx.strokeText('e', ex, ey); ctx.fillStyle = D.ekCol(k); ctx.fillText('e', ex, ey); });
     });
-    ctx.restore(); ctx.strokeStyle = '#111827'; ctx.lineWidth = 2; ctx.strokeRect(rx, ry, rw, rh);
+    ctx.restore(); ctx.strokeStyle = '#111827'; ctx.lineWidth = 2; ctx.strokeRect(M, top, aw, ah);
     // skala batang (kiri bawah) + panah utara (kiri atas)
     var ms = [100, 200, 500, 1000, 2000, 5000], L = ms[0], i2; for (i2 = 0; i2 < ms.length; i2++) if (ms[i2] / s <= rw * 0.25) L = ms[i2];
     var lp = L / s, bx = rx + 24, by = ry + rh - 26, ax = rx + 44, ay = ry + 90;
@@ -412,8 +412,9 @@
       var ml = mapL(mpS), I = ml._m, m = I.m, L = place(m, I.d, C.lay), R = Object.assign({}, I.R), R0 = Object.assign({}, I.R), SW = 0, SH = 0, KP = 1, drag = null, guides = [], bad = false, act = null;
       var W0 = m.W;
       eroot = document.createElement('div'); eroot.className = 'cfm cep'; eroot.setAttribute('data-bk', 'cetak'); document.body.appendChild(eroot);
-      eroot.innerHTML = '<div class="cpw"><div class="cph"><h3>Letak peta dan tabel</h3></div><div class="cps"><canvas></canvas></div><div class="cpn">Tap peta atau tabel untuk mengubahnya, lalu geser. Garis oranye = pas ke tepi/tengah</div><div class="cpt" hidden><button class="btn sec" data-auto="1">Otomatis</button><span class="cpz"><button class="btn sec" data-z="0.88">&minus;</button><button class="btn sec" data-z="1.14">+</button></span></div><div class="cpf"><button class="btn sec" data-x="1">Batal</button><button class="btn" data-ok="1">Simpan</button></div></div>';
-      var c = eroot.querySelector('canvas'), tb = eroot.querySelector('.cpt');
+      var ik = HP.ik.ik;
+      eroot.innerHTML = '<div class="cpw"><div class="cps"><canvas></canvas></div><div class="cpk">' + ik('fold', 'Ciutkan / buka kolom', 'data-fold="1"') + ik('x', 'Batal', 'data-x="1"') + '<div class="ikm"><div class="ikt" hidden>' + ik('minus', 'Perkecil', 'data-z="0.88"') + ik('plus', 'Perbesar', 'data-z="1.14"') + ik('auto', 'Otomatis', 'data-auto="1"') + '</div></div>' + ik('ok', 'Simpan letak', 'data-ok="1"', 'go') + '</div></div>'; HP.ik.tips(eroot);
+      var c = eroot.querySelector('canvas'), tb = eroot.querySelector('.ikt'), kc = eroot.querySelector('.cpk');
       function box(x, rx, ry, rw, rh) {   // penanda kotak aktif: garis putus-putus + 4 gagang (hanya di layar, tidak tercetak)
         x.save(); x.scale(KP, KP); x.strokeStyle = bad ? '#DC2626' : '#2563EB'; x.lineWidth = 3 / KP; x.setLineDash([10 / KP, 7 / KP]); x.strokeRect(rx, ry, rw, rh); x.setLineDash([]);
         var g = 16 / KP; x.fillStyle = '#fff'; x.lineWidth = 3 / KP; [[rx, ry], [rx + rw, ry], [rx, ry + rh], [rx + rw, ry + rh]].forEach(function (q) { x.fillRect(q[0] - g / 2, q[1] - g / 2, g, g); x.strokeRect(q[0] - g / 2, q[1] - g / 2, g, g); }); x.restore();
@@ -437,7 +438,7 @@
         if (inR(p, L.x, L.y, I.d.w * L.s, I.d.h * L.s)) { act = 'leg'; drag = { dx: p[0] - L.x, dy: p[1] - L.y }; }
         else if (inR(p, R.x, R.y, R.w, R.h)) { act = 'map'; drag = { dx: p[0] - R.x, dy: p[1] - R.y }; }
         else { act = null; drag = null; }
-        if (drag) c.setPointerCapture(e.pointerId); paint();
+        if (drag) { c.setPointerCapture(e.pointerId); kc.classList.add('dim'); } paint();
       });
       c.addEventListener('pointermove', function (e) {
         if (!drag) return; var p = ptr(e), th = 14 / KP, mg = 14, g = [], i, w, h, x, y, tx, ty;
@@ -457,7 +458,7 @@
         }
         paint();
       });
-      function up() { drag = null; bad = false; guides = []; paint(); }
+      function up() { drag = null; kc.classList.remove('dim'); bad = false; guides = []; paint(); }
       c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
       function mapZoom(z2) {
         var rt = R.x + R.w, bt = R.y + R.h; mpS = { z: z2, fx: (R.x - m.M) / m.aw, fy: (R.y - m.top) / m.ah };
@@ -473,6 +474,7 @@
           if (!free(m, L.x, L.y, I.d.w * s2, I.d.h * s2)) { HP.toast('Tidak ada ruang kosong untuk ukuran itu', 1500); return; } L.s = s2; paint(); return;
         }
         if (b.getAttribute('data-auto')) { if (act === 'map') { mpS = {}; ml = mapL(mpS); I = ml._m; m = I.m; R0 = Object.assign({}, I.R); R = Object.assign({}, I.R); if (!free(m, L.x, L.y, I.d.w * L.s, I.d.h * L.s)) L = place(m, I.d, null); } else L = place(m, I.d, null); paint(); return; }
+        if (b.hasAttribute('data-fold')) { kc.classList.toggle('min'); setTimeout(layout, 30); return; }
         if (b.getAttribute('data-x')) { edClose(); return; }
         if (b.getAttribute('data-ok')) { C.mp = { z: R.z, fx: (R.x - m.M) / m.aw, fy: (R.y - m.top) / m.ah }; lsSet('hz.peta2', C.mp); C.lay = { fx: (L.x - m.M) / m.aw, fy: (L.y - m.top) / m.ah, s: L.s }; lsSet('hz.tata2', C.lay); edClose(); HP.toast('Letak peta dan tabel disimpan', 1500); }
       });

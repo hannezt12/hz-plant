@@ -328,3 +328,20 @@ label.er input,label.er .tai{border-color:#DC2626;background:#FEF2F2}
 .pfch i.v,.pfcb i.v{background:#111827}.pfch i.s,.pfcb i.s{background:#2563EB}
 .pka{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:2px 4px 10px;border-bottom:1px solid #E5E7EB}.cfm .pka .btn{height:58px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:600;border-radius:10px;white-space:nowrap}.pka .btn svg{width:20px;height:20px;flex:none}.cfm .pka .btn.rd{color:#B91C1C;border-color:#B91C1C}
 .cpl{flex-direction:column;align-items:stretch;gap:6px;max-height:26vh;overflow:auto}.cpt.tb{flex-wrap:wrap;gap:8px}.cpt.tb .btn{height:44px;padding:0 12px;font-size:14px}
+.cep>.cpw{flex-direction:row;max-height:none;height:100%;border-radius:0;padding:0;gap:0;overflow:hidden;position:relative}
+.cep .cps{flex:1;min-width:0;padding:6px}
+.cpk{width:60px;flex:none;display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px 0;background:#F9FAFB;border-left:1px solid #E5E7EB;transition:opacity .15s}
+.cpk.dim{opacity:.3;pointer-events:none}
+.cpk .ikm{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px;align-items:center;width:100%;padding:2px 0}
+.cpk .iks{width:30px;height:1px;background:#D1D5DB;flex:none}
+.ik{position:relative;width:46px;height:46px;border-radius:50%;border:1px solid #D1D5DB;background:#fff;display:flex;align-items:center;justify-content:center;padding:0;flex:none;overflow:hidden}
+.ik svg{width:24px;height:24px;stroke:#374151;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ik.on{background:#DBEAFE;border-color:#2563EB}.ik.on svg{stroke:#1D4ED8}
+.ik.off{opacity:.45}.ik.off::after{content:'';position:absolute;width:32px;height:2px;background:#6B7280;transform:rotate(-45deg)}
+.ik.go{background:#16A34A;border-color:#16A34A}.ik.go svg{stroke:#fff}
+.ik select{position:absolute;inset:0;opacity:0;width:100%;height:100%;font-size:16px}
+.cpk .ik[data-fold]{width:34px;height:34px}.cpk .ik[data-fold] svg{width:18px;height:18px}
+.cpk.min{background:transparent;border:0;width:40px}.cpk.min>*:not([data-fold]){display:none}.cpk.min [data-fold] svg{transform:rotate(180deg)}
+.cep .pop{position:absolute;right:66px;top:10px;background:#fff;border:1px solid #D1D5DB;border-radius:12px;padding:8px;box-shadow:0 4px 16px rgba(0,0,0,.25);width:min(68vw,320px);max-height:70%;overflow:auto;display:flex;flex-direction:column;gap:6px;z-index:3}
+.cep .pop[hidden]{display:none}
+.ikt{display:flex;flex-direction:column;gap:8px;align-items:center}.ikt[hidden],.ik[hidden]{display:none}

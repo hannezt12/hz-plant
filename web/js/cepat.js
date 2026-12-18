@@ -10,6 +10,18 @@
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function lsGet(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
+  var IC = {
+    x: '<path d="M6 6l12 12M18 6L6 18"/>', ok: '<path d="M5 12l5 5L20 7"/>', fold: '<path d="M9 6l6 6-6 6"/>', plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>',
+    auto: '<path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/>', paper: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6"/>', file: '<path d="M6 3h9l4 4v14H6z"/><path d="M9 13h7M9 17h5"/>',
+    jdl: '<path d="M5 6h14M12 6v13"/>', div: '<path d="M12 21s-6-5.5-6-10a6 6 0 0 1 12 0c0 4.5-6 10-6 10z"/><circle cx="12" cy="11" r="2"/>', leg: '<rect x="4" y="5" width="4" height="4"/><rect x="4" y="14" width="4" height="4"/><path d="M11 7h9M11 16h9"/>',
+    pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', lbl: '<path d="M4 7h9M4 12h6M4 17h5"/><path d="M12 19l1-3.5 6-6 2.5 2.5-6 6z"/>'
+  };
+  function ik(n, title, att, cls) { return '<button class="ik ' + (cls || '') + '" ' + (att || '') + ' title="' + title + '" aria-label="' + title + '"><svg viewBox="0 0 24 24">' + IC[n] + '</svg></button>'; }
+  function tips(r) {   // tap lama pada ikon menampilkan namanya
+    var tm = null; r.addEventListener('pointerdown', function (e) { var b = e.target.closest && e.target.closest('.ik'); if (!b) return; clearTimeout(tm); tm = setTimeout(function () { HP.toast(b.getAttribute('title') || '', 1200); }, 500); });
+    ['pointerup', 'pointercancel', 'pointermove'].forEach(function (n) { r.addEventListener(n, function () { clearTimeout(tm); }); });
+  }
+  HP.ik = { ik: ik, tips: tips, IC: IC };
   function p2(n) { return ('0' + n).slice(-2); }
   function loadLib() {
     if (window.PDFLib) return Promise.resolve(window.PDFLib);
@@ -189,11 +201,11 @@
       for (n in cs) if (Math.abs(p[0] - cs[n][0]) < d && Math.abs(p[1] - cs[n][1]) < d) {
         var opp = { tl: 'br', tr: 'bl', bl: 'tr', br: 'tl' }[n];
         drag = { k: s, mode: 'rs', c: n, a: cs[opp], q: q, b0: s === 'map' ? T.map.z : T[s].s, d0: Math.hypot(cs[n][0] - cs[opp][0], cs[n][1] - cs[opp][1]) };
-        e.target.setPointerCapture(e.pointerId); return;
+        e.target.setPointerCapture(e.pointerId); root.querySelector('.cpk').classList.add('dim'); return;
       }
     }
     var k = hit(p); T.sel = k;
-    if (k) { var r = rectOf(k); drag = { k: k, mode: 'mv', dx: p[0] - r.x, dy: p[1] - r.y }; e.target.setPointerCapture(e.pointerId); }
+    if (k) { var r = rectOf(k); drag = { k: k, mode: 'mv', dx: p[0] - r.x, dy: p[1] - r.y }; e.target.setPointerCapture(e.pointerId); root.querySelector('.cpk').classList.add('dim'); }
     syncUi(); paint();
   }
   function onMove(e) {
@@ -202,7 +214,7 @@
     else { var q = rectOf(k); setAt(k, clamp(p[0] - drag.dx, 0, P.w - q.w), clamp(p[1] - drag.dy, 0, P.h - q.h)); }
     paint();
   }
-  function onUp() { var was = drag; drag = null; if (was && was.k === 'map' && Math.abs(KM() - baseKM) > 1e-6) buildBase(); paint(); }
+  function onUp() { var was = drag; drag = null; if (root) root.querySelector('.cpk').classList.remove('dim'); if (was && was.k === 'map' && Math.abs(KM() - baseKM) > 1e-6) buildBase(); paint(); }
   function scale(f) {
     var k = T.sel; if (!k || (k !== 'map' && !T[k].on)) return; var q = rectOf(k); grow(k, f, q.x, q.y, 'br');
     if (k === 'map' && Math.abs(KM() - baseKM) > 1e-6) buildBase(); paint();
@@ -212,20 +224,25 @@
     if (k === 'map') { T.map.fx = null; T.map.fy = null; T.map.z = 1; buildBase(); } else { T[k].px = null; T[k].s = 1; autoPlace(k); }
     paint();
   }
+  var popM = null;
+  function popHide() { var pn = root && root.querySelector('.pop'); if (pn) pn.hidden = true; popM = null; }
   function syncUi() {
-    ['leg', 'div', 'jdl'].forEach(function (k) { var c = root.querySelector('[data-on="' + k + '"]'); if (c) c.checked = T[k].on; });
-    var s = T.sel, tb = root.querySelector('.tb'), tx = root.querySelector('[data-tx]'), lb = root.querySelector('[data-a="lbl"]'), pn = root.querySelector('.cpl');
-    tb.hidden = !s; if (!s && pn) pn.hidden = true;
-    tx.hidden = !(s === 'jdl' || s === 'div'); if (s === 'jdl') { tx.value = T.kop.judul || ''; tx.placeholder = 'Judul'; } else if (s === 'div') { tx.value = T.kop.div || ''; tx.placeholder = 'Nama divisi / kebun'; }
-    lb.hidden = s !== 'leg'; if (s !== 'leg' && pn) pn.hidden = true;
-    var sp = root.querySelector('.cpn'); sp.textContent = { leg: 'Keterangan dipilih', jdl: 'Judul dipilih', div: 'Divisi/kebun dipilih', map: 'Peta dipilih' }[s] || 'Tap peta atau teks untuk mengubah';
+    ['leg', 'div', 'jdl'].forEach(function (k) { var c = root.querySelector('[data-on="' + k + '"]'); if (c) { c.classList.toggle('on', T[k].on); c.classList.toggle('off', !T[k].on); } });
+    var s = T.sel, tg = root.querySelector('.ikt'), q = function (a) { return root.querySelector(a); };
+    tg.hidden = !s; q('[data-a="pen"]').hidden = !(s === 'jdl' || s === 'div'); q('[data-a="lbl"]').hidden = s !== 'leg';
+    if (popM === 'tx' && !(s === 'jdl' || s === 'div')) popHide(); if (popM === 'lbl' && s !== 'leg') popHide();
+    if (popM === 'tx') pop('tx', true);
   }
-  function lblPanel() {
-    var pn = root.querySelector('.cpl'); if (!pn.hidden) { pn.hidden = true; return; }
-    var h = legRows().map(function (r) { return { key: r.key, def: r.ek ? D.ekName(r.key.slice(2)) : D.katName(r.key) }; }); if (X.hatch) h.push({ key: 'hatch', def: 'Arsir = rencana (A/B/C), U = ulang' });
-    pn.innerHTML = h.map(function (r) { return '<input class="cpi" data-lb="' + r.key + '" value="' + esc(T.lbl[r.key] || '') + '" placeholder="' + esc(r.def) + '" autocomplete="off">'; }).join(''); pn.hidden = false;
+  function pop(mode, keep) {
+    var pn = root.querySelector('.pop'); if (!keep && popM === mode) { popHide(); return; } popM = mode; var h = '';
+    if (mode === 'fn') h = '<input class="cpi" data-fn="1" value="' + esc(T.fn) + '" placeholder="Nama file (boleh diubah): Peta filter" autocomplete="off">';
+    else if (mode === 'tx') h = '<input class="cpi" data-tx="1" value="' + esc(T.sel === 'jdl' ? T.kop.judul : T.kop.div) + '" placeholder="' + (T.sel === 'jdl' ? 'Judul' : 'Nama divisi / kebun') + '" autocomplete="off">';
+    else {
+      var rs = legRows().map(function (r) { return { key: r.key, def: r.ek ? D.ekName(r.key.slice(2)) : D.katName(r.key) }; }); if (X.hatch) rs.push({ key: 'hatch', def: 'Arsir = rencana (A/B/C), U = ulang' });
+      h = rs.map(function (r) { return '<input class="cpi" data-lb="' + r.key + '" value="' + esc(T.lbl[r.key] || '') + '" placeholder="' + esc(r.def) + '" autocomplete="off">'; }).join('');
+    }
+    pn.innerHTML = h; pn.hidden = false;
   }
-
   // ---------- buat PDF vektor ----------
   function make() {
     return loadLib().then(function (Lib) {
@@ -318,31 +335,35 @@
   function save() { var o = { paper: T.paper, map: { z: T.map.z, fx: T.map.fx, fy: T.map.fy } }; ['jdl', 'div', 'leg'].forEach(function (k) { var b = T[k]; o[k] = { on: b.on, s: b.s, fx: b.px == null ? null : b.px / P.w, fy: b.py == null ? null : b.py / P.h }; }); lsSet('hz.tata3', o); }
   function ui() {
     root = document.createElement('div'); root.className = 'cfm cep'; root.setAttribute('data-bk', 'cepat'); document.body.appendChild(root);
-    root.innerHTML = '<div class="cpw"><div class="cph"><h3>Atur tata letak</h3><select data-paper="1"><option value="bebas">Bebas</option><option value="A4">A4</option><option value="F4">F4 (215×330)</option><option value="A3">A3</option><option value="A2">A2</option><option value="A1">A1</option><option value="A0">A0</option></select></div>' +
-      '<div class="cps"><canvas></canvas></div><div class="cpn"></div>' +
-      '<div class="cpt tb" hidden><input class="cpi" data-tx="1" autocomplete="off" hidden><button class="btn sec" data-a="lbl" hidden>Ubah judul keterangan</button><button class="btn sec" data-a="auto">Otomatis</button><span class="cpz"><button class="btn sec" data-z="0.88">−</button><button class="btn sec" data-z="1.14">+</button></span></div>' +
-      '<div class="cpt cpl" hidden></div>' +
-      '<div class="cpt"><input class="cpi" data-fn="1" placeholder="Nama file (boleh diubah): Peta filter" autocomplete="off"></div>' +
-      '<div class="cpt"><label class="ck"><input type="checkbox" data-on="jdl"> <span>Judul</span></label><label class="ck"><input type="checkbox" data-on="div"> <span>Divisi</span></label><label class="ck"><input type="checkbox" data-on="leg"> <span>Keterangan</span></label></div>' +
-      '<div class="cpf"><button class="btn sec" data-x="1">Batal</button><button class="btn" data-go="1">Cetak PDF</button></div></div>';
-    root.querySelector('[data-paper]').value = T.paper;
+    var opts = '<option value="bebas">Bebas</option><option value="A4">A4</option><option value="F4">F4 (215×330)</option><option value="A3">A3</option><option value="A2">A2</option><option value="A1">A1</option><option value="A0">A0</option>';
+    root.innerHTML = '<div class="cpw"><div class="cps"><canvas></canvas></div><div class="pop" hidden></div>' +
+      '<div class="cpk">' + ik('fold', 'Ciutkan / buka kolom', 'data-fold="1"') + ik('x', 'Batal', 'data-x="1"') +
+      '<div class="ikm"><label class="ik" title="Ukuran kertas"><svg viewBox="0 0 24 24">' + IC.paper + '</svg><select data-paper="1" aria-label="Ukuran kertas">' + opts + '</select></label>' +
+      ik('file', 'Nama file', 'data-a="fn"') + '<div class="iks"></div>' + ik('jdl', 'Tampilkan judul', 'data-on="jdl"') + ik('div', 'Tampilkan divisi / kebun', 'data-on="div"') + ik('leg', 'Tampilkan keterangan', 'data-on="leg"') +
+      '<div class="ikt" hidden><div class="iks"></div>' + ik('minus', 'Perkecil', 'data-z="0.88"') + ik('plus', 'Perbesar', 'data-z="1.14"') + ik('auto', 'Otomatis', 'data-a="auto"') + ik('pen', 'Ubah teks', 'data-a="pen"') + ik('lbl', 'Ubah judul keterangan', 'data-a="lbl"') + '</div></div>' +
+      ik('ok', 'Cetak PDF', 'data-go="1"', 'go') + '</div></div>';
+    root.querySelector('[data-paper]').value = T.paper; tips(root);
     var cv = root.querySelector('canvas'); cv.addEventListener('pointerdown', onDown); cv.addEventListener('pointermove', onMove); cv.addEventListener('pointerup', onUp); cv.addEventListener('pointercancel', onUp);
     root.addEventListener('change', function (e) {
-      var t = e.target, k = t.getAttribute('data-on');
-      if (k) { T[k].on = t.checked; if (!t.checked && T.sel === k) T.sel = null; if (t.checked && T[k].px == null) autoPlace(k); syncUi(); paint(); }
+      var t = e.target;
       if (t.getAttribute('data-paper')) { var fr = {}; ['jdl', 'div', 'leg'].forEach(function (k) { fr[k] = [T[k].px / P.w, T[k].py / P.h]; }); T.paper = t.value; P = paperDims(); ['jdl', 'div', 'leg'].forEach(function (k) { T[k].px = fr[k][0] * P.w; T[k].py = fr[k][1] * P.h; }); T.map.z = Math.min(T.map.z || 1, mapK().zmax); if (T.paper === 'bebas') T.sel = T.sel === 'map' ? null : T.sel; layout(); }
-      if (t.getAttribute('data-fn')) T.fn = t.value;
     });
     root.addEventListener('input', function (e) {
       var t = e.target;
+      if (t.hasAttribute('data-fn')) T.fn = t.value;
       if (t.hasAttribute('data-tx')) { var kp = lsGet('hz.kop', {}); if (T.sel === 'jdl') { T.kop.judul = t.value; kp.judul = t.value; } else { T.kop.div = t.value; kp.div = t.value; } lsSet('hz.kop', kp); paint(); }
       if (t.hasAttribute('data-lb')) { var key = t.getAttribute('data-lb'); if (t.value.trim()) T.lbl[key] = t.value; else delete T.lbl[key]; lsSet('hz.cepLbl', T.lbl); paint(); }
     });
     root.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('button'); if (!b) return;
+      var k = b.getAttribute('data-on'), a = b.getAttribute('data-a');
+      if (k) { T[k].on = !T[k].on; if (!T[k].on && T.sel === k) T.sel = null; if (T[k].on && T[k].px == null) autoPlace(k); syncUi(); paint(); return; }
       if (b.getAttribute('data-z')) { scale(+b.getAttribute('data-z')); return; }
-      if (b.getAttribute('data-a') === 'auto') { auto(); return; }
-      if (b.getAttribute('data-a') === 'lbl') { lblPanel(); return; }
+      if (a === 'auto') { auto(); return; }
+      if (a === 'lbl') { pop('lbl'); return; }
+      if (a === 'pen') { pop('tx'); return; }
+      if (a === 'fn') { pop('fn'); return; }
+      if (b.hasAttribute('data-fold')) { root.querySelector('.cpk').classList.toggle('min'); setTimeout(layout, 30); return; }
       if (b.getAttribute('data-x')) { close(); return; }
       if (b.getAttribute('data-go')) go();
     });
