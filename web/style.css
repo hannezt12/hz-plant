@@ -292,7 +292,7 @@ body.sat #fi.h{display:flex!important}body.sat #fi.h #fiB{display:none}
 .cph{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #E5E7EB}.cph h3{margin:0;font-size:18px}.cph select{height:40px;border:1px solid #D1D5DB;border-radius:8px;padding:0 10px;font-size:15px;background:#fff}
 .cps{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:#E5E7EB;padding:8px}.cps canvas{touch-action:none;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.25)}
 .cpn{font-size:13px;color:#6B7280;text-align:center;padding:4px}
-.cpt{display:flex;align-items:center;gap:14px;padding:6px 14px}.cpt .ck{display:flex;align-items:center;gap:8px;font-size:15px}.cpt .ck input{width:22px;height:22px}.cpz{margin-left:auto;display:flex;gap:8px}.cpz .btn{width:52px;height:44px;padding:0;font-size:22px}
+.cpt[hidden]{display:none}.cpt{display:flex;align-items:center;gap:14px;padding:6px 14px}.cpt .ck{display:flex;align-items:center;gap:8px;font-size:15px}.cpt .ck input{width:22px;height:22px}.cpz{margin-left:auto;display:flex;gap:8px}.cpz .btn{width:52px;height:44px;padding:0;font-size:22px}
 .cpf{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:8px 14px 14px}
 .cep{align-items:stretch}
 
@@ -327,3 +327,4 @@ label.er input,label.er .tai{border-color:#DC2626;background:#FEF2F2}
 .pfcr{display:flex;align-items:center;gap:8px;height:26px}.pfcl{flex:0 0 38%;min-width:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pfcb{flex:1;height:14px;background:#F3F4F6;border-radius:4px;overflow:hidden}.pfcb i{display:block;height:100%;border-radius:4px}.pfcr b{flex:0 0 38px;text-align:right;font-size:12px}
 .pfch i.v,.pfcb i.v{background:#111827}.pfch i.s,.pfcb i.s{background:#2563EB}
 .pka{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:2px 4px 10px;border-bottom:1px solid #E5E7EB}.cfm .pka .btn{height:58px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:600;border-radius:10px;white-space:nowrap}.pka .btn svg{width:20px;height:20px;flex:none}.cfm .pka .btn.rd{color:#B91C1C;border-color:#B91C1C}
+.cpl{flex-direction:column;align-items:stretch;gap:6px;max-height:26vh;overflow:auto}.cpt.tb{flex-wrap:wrap;gap:8px}.cpt.tb .btn{height:44px;padding:0 12px;font-size:14px}

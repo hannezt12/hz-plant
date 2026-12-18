@@ -6,7 +6,7 @@
   'use strict';
   var HP = window.HP = window.HP || {}, D = HP.D, root = null, X = null, T = null;
   var STG = ['pre', 'spot', 'p1', 'p2', 'p3'], R = 6378137;
-  var PAPER = { A3: [842, 1191], A2: [1191, 1684], A1: [1684, 2384], A0: [2384, 3370] };
+  var PAPER = { A4: [595, 842], F4: [609, 935], A3: [842, 1191], A2: [1191, 1684], A1: [1684, 2384], A0: [2384, 3370] };
   function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function lsGet(k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
@@ -58,104 +58,173 @@
       return { meta: meta, file: file, buf: g.buf, bbox: bb, items: items, all: all, crop: crop, W: crop[2] - crop[0], H: crop[3] - crop[1], sum: sum, order: order, ek: ekm, eko: eko, hatch: hatch, tot: tot, nb: nb, jl: ln };
     });
   }
-  function legRows() { return X.order.map(function (k) { return { col: D.set.stage[k], t: D.katName(k) + '   ' + fmt(X.sum[k]) + ' ha' }; }).concat((X.eko || []).map(function (k) { return { col: D.ekCol(k), ek: 1, t: D.ekName(k) + '   ' + fmt(X.ek[k]) + ' ha' }; })); }
-  // ukuran kotak (pt) pada skala 1
+  function legRows() { return X.order.map(function (k) { return { key: k, col: D.set.stage[k], t: (T.lbl[k] || D.katName(k)) + '   ' + fmt(X.sum[k]) + ' ha' }; }).concat((X.eko || []).map(function (k) { return { key: 'e:' + k, col: D.ekCol(k), ek: 1, t: (T.lbl['e:' + k] || D.ekName(k)) + '   ' + fmt(X.ek[k]) + ' ha' }; })); }
+  function hatchTxt() { return T.lbl.hatch || 'Arsir = rencana (A/B/C), U = ulang'; }
+  function jlines(kind) {
+    var kp = T.kop, ln = [];
+    if (kind === 'jdl') ln.push({ t: kp.judul || 'PETA PEKERJAAN PENGENDALIAN GULMA', sz: 1.7, b: 1 });
+    else { if (kp.div) ln.push({ t: kp.div, sz: 1.15, b: 1 }); ln.push({ t: 'Periode: ' + HP.filt.period(), sz: 1, b: 0 }); }
+    return ln;
+  }
+  // ukuran kotak (pt kertas) pada skala 1
   function dims(kind) {
-    var f = X.fonts, fs = 0.0135 * X.W, pad = fs * 0.8, w, h;
+    var f = X.fonts, fs = 0.0135 * P.w, pad = fs * 0.5, w, h;
     if (kind === 'leg') {
-      var rows = legRows(), mw = 0, rh = fs * 1.6, n = rows.length + 2 + (X.hatch ? 1 : 0), sw = fs * 1.4, gap = fs * 0.6;
+      var rows = legRows(), mw = 0, rh = fs * 1.6, n = rows.length + 1 + (X.hatch ? 1 : 0), sw = fs * 1.4, gap = fs * 0.6;
       rows.forEach(function (r) { mw = Math.max(mw, f.r.widthOfTextAtSize(r.t, fs) + sw + gap); });
-      if (X.hatch) mw = Math.max(mw, f.r.widthOfTextAtSize('Arsir = rencana (A/B/C), U = ulang', fs) + sw + gap);
-      mw = Math.max(mw, f.b.widthOfTextAtSize('Legenda', fs * 1.1), f.r.widthOfTextAtSize('Total ' + X.nb + ' blok · ' + fmt(X.tot) + ' ha', fs));
+      if (X.hatch) mw = Math.max(mw, f.r.widthOfTextAtSize(hatchTxt(), fs) + sw + gap);
+      mw = Math.max(mw, f.b.widthOfTextAtSize('Total ' + X.nb + ' blok · ' + fmt(X.tot) + ' ha', fs));
       w = mw + pad * 2; h = rh * n + pad * 2;
     } else {
-      var mw2 = 0, hh = 0; X.jl.forEach(function (l) { mw2 = Math.max(mw2, (l.b ? f.b : f.r).widthOfTextAtSize(l.t, fs * l.sz)); hh += fs * l.sz * 1.35; });
+      var mw2 = 0, hh = 0; jlines(kind).forEach(function (l) { mw2 = Math.max(mw2, (l.b ? f.b : f.r).widthOfTextAtSize(l.t, fs * l.sz)); hh += fs * l.sz * 1.35; });
       w = mw2 + pad * 2; h = hh + pad * 2;
     }
     return { w: w, h: h, fs: fs, pad: pad };
   }
   function size(kind) { var d = dims(kind), s = T[kind].s; return { w: d.w * s, h: d.h * s }; }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  // ---------- kertas dan peta di kertas ----------
+  function paperDims() { var cw = X.W, ch = X.H; if (T.paper === 'bebas') return { w: cw, h: ch }; var pp = PAPER[T.paper]; return ch >= cw ? { w: pp[0], h: pp[1] } : { w: pp[1], h: pp[0] }; }
+  function mapK() {
+    if (T.paper === 'bebas') return { k0: 1, zmin: 1, zmax: 1 };
+    var k0 = Math.min(P.w * 0.82 / X.W, P.h * 0.82 / X.H);
+    return { k0: k0, zmin: 0.3, zmax: Math.min(P.w / (X.W * k0), P.h / (X.H * k0)) };
+  }
+  function mapRect() {
+    var m = mapK(), z = clamp(T.map.z || 1, m.zmin, m.zmax), kk = m.k0 * z, w = X.W * kk, h = X.H * kk, x = 0, y = 0;
+    if (T.paper !== 'bebas') { x = T.map.fx == null ? P.w - w : T.map.fx * P.w; y = T.map.fy == null ? P.h - h : T.map.fy * P.h; x = clamp(x, 0, P.w - w); y = clamp(y, 0, P.h - h); }
+    return { x: x, y: y, w: w, h: h, kk: kk };
+  }
+  function rectOf(k) { if (k === 'map') { var r = mapRect(); return { x: r.x, y: r.y, w: r.w, h: r.h }; } var b = T[k], sz = size(k); return { x: b.px, y: b.py, w: sz.w, h: sz.h }; }
 
-  // ---------- gambar kotak legenda/judul pada kanvas pratinjau (px) atau PDF ----------
-  function drawBoxCv(ctx, kind, x, y, k, sel, bad) {
-    var d = dims(kind), s = T[kind].s * k, fs = d.fs * s, pad = d.pad * s, sz = size(kind);
-    ctx.fillStyle = 'rgba(255,255,255,.96)'; ctx.fillRect(x, y, sz.w * k, sz.h * k); ctx.lineWidth = sel ? 3 : 1.5; ctx.strokeStyle = bad ? '#DC2626' : sel ? '#2563EB' : '#6B7280'; ctx.strokeRect(x, y, sz.w * k, sz.h * k);
+  // ---------- gambar kotak teks pada kanvas pratinjau (px) ----------
+  function ht(ctx, t, x, y, fs) { ctx.lineJoin = 'round'; ctx.lineWidth = fs * 0.3; ctx.strokeStyle = '#fff'; ctx.strokeText(t, x, y); ctx.fillText(t, x, y); }
+  function drawBoxCv(ctx, kind, x, y, k) {
+    var d = dims(kind), s = T[kind].s * k, fs = d.fs * s, pad = d.pad * s;
     ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = '#111827';
     if (kind === 'leg') {
       var yy = y + pad, rh = fs * 1.6, sw = fs * 1.4, rows = legRows();
-      ctx.font = 'bold ' + (fs * 1.1) + 'px sans-serif'; ctx.fillText('Legenda', x + pad, yy + rh / 2); yy += rh; ctx.font = fs + 'px sans-serif';
-      rows.forEach(function (r) { if (r.ek) { ctx.font = 'bold ' + (fs * 1.3) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = fs * 0.3; ctx.strokeStyle = '#fff'; ctx.strokeText('e', x + pad + sw / 2, yy + rh / 2); ctx.fillStyle = r.col; ctx.fillText('e', x + pad + sw / 2, yy + rh / 2); ctx.textAlign = 'left'; ctx.font = fs + 'px sans-serif'; } else { ctx.fillStyle = r.col; ctx.fillRect(x + pad, yy + rh * 0.2, sw, rh * 0.6); ctx.strokeStyle = '#6B7280'; ctx.lineWidth = 1; ctx.strokeRect(x + pad, yy + rh * 0.2, sw, rh * 0.6); } ctx.fillStyle = '#111827'; ctx.fillText(r.t, x + pad + sw + fs * 0.6, yy + rh / 2); yy += rh; });
-      if (X.hatch) { ctx.fillStyle = '#fff'; ctx.fillRect(x + pad, yy + rh * 0.2, sw, rh * 0.6); ctx.save(); ctx.beginPath(); ctx.rect(x + pad, yy + rh * 0.2, sw, rh * 0.6); ctx.clip(); ctx.strokeStyle = '#111827'; ctx.lineWidth = 1; for (var i = -sw; i < sw * 2; i += fs * 0.35) { ctx.beginPath(); ctx.moveTo(x + pad + i, yy + rh * 0.8); ctx.lineTo(x + pad + i + sw, yy + rh * 0.2); ctx.stroke(); } ctx.restore(); ctx.strokeStyle = '#6B7280'; ctx.strokeRect(x + pad, yy + rh * 0.2, sw, rh * 0.6); ctx.fillStyle = '#111827'; ctx.fillText('Arsir = rencana (A/B/C), U = ulang', x + pad + sw + fs * 0.6, yy + rh / 2); yy += rh; }
-      ctx.font = 'bold ' + fs + 'px sans-serif'; ctx.fillText('Total ' + X.nb + ' blok · ' + fmt(X.tot) + ' ha', x + pad, yy + rh / 2);
+      ctx.font = fs + 'px sans-serif';
+      rows.forEach(function (r) {
+        if (r.ek) { ctx.font = 'bold ' + (fs * 1.3) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = r.col; ht(ctx, 'e', x + pad + sw / 2, yy + rh / 2, fs * 1.3); ctx.textAlign = 'left'; ctx.font = fs + 'px sans-serif'; }
+        else { ctx.fillStyle = r.col; ctx.fillRect(x + pad, yy + rh * 0.2, sw, rh * 0.6); ctx.strokeStyle = '#6B7280'; ctx.lineWidth = 1; ctx.strokeRect(x + pad, yy + rh * 0.2, sw, rh * 0.6); }
+        ctx.fillStyle = '#111827'; ht(ctx, r.t, x + pad + sw + fs * 0.6, yy + rh / 2, fs); yy += rh;
+      });
+      if (X.hatch) { ctx.fillStyle = '#fff'; ctx.fillRect(x + pad, yy + rh * 0.2, sw, rh * 0.6); ctx.save(); ctx.beginPath(); ctx.rect(x + pad, yy + rh * 0.2, sw, rh * 0.6); ctx.clip(); ctx.strokeStyle = '#111827'; ctx.lineWidth = 1; for (var i = -sw; i < sw * 2; i += fs * 0.35) { ctx.beginPath(); ctx.moveTo(x + pad + i, yy + rh * 0.8); ctx.lineTo(x + pad + i + sw, yy + rh * 0.2); ctx.stroke(); } ctx.restore(); ctx.strokeStyle = '#6B7280'; ctx.strokeRect(x + pad, yy + rh * 0.2, sw, rh * 0.6); ctx.fillStyle = '#111827'; ht(ctx, hatchTxt(), x + pad + sw + fs * 0.6, yy + rh / 2, fs); yy += rh; }
+      ctx.font = 'bold ' + fs + 'px sans-serif'; ht(ctx, 'Total ' + X.nb + ' blok · ' + fmt(X.tot) + ' ha', x + pad, yy + rh / 2, fs);
     } else {
-      var y2 = y + pad; X.jl.forEach(function (l) { var h = fs * l.sz * 1.35; ctx.font = (l.b ? 'bold ' : '') + (fs * l.sz) + 'px sans-serif'; ctx.fillStyle = '#111827'; ctx.fillText(l.t, x + pad, y2 + h / 2); y2 += h; });
+      var y2 = y + pad; jlines(kind).forEach(function (l) { var h = fs * l.sz * 1.35; ctx.font = (l.b ? 'bold ' : '') + (fs * l.sz) + 'px sans-serif'; ctx.fillStyle = '#111827'; ht(ctx, l.t, x + pad, y2 + h / 2, fs * l.sz); y2 += h; });
     }
   }
 
   // ---------- pratinjau + tata letak ----------
-  var SW = 0, SH = 0, KP = 1, base = null, mask = null, G = null;
-  function pt(q) { return [(q[0] - X.crop[0]) * KP, (X.crop[3] - q[1]) * KP]; }
+  var SW = 0, SH = 0, KP = 1, base = null, baseKM = 0, G = null, GW = 0, GH = 0, P = { w: 1, h: 1 };
+  function KM() { return mapRect().kk * KP; }
+  function pt(q) { return [(q[0] - X.crop[0]) * baseKM, (X.crop[3] - q[1]) * baseKM]; }
   function polyPath(ctx, it) { ctx.beginPath(); it.P.forEach(function (q, i) { var p = pt(q); if (i) ctx.lineTo(p[0], p[1]); else ctx.moveTo(p[0], p[1]); }); ctx.closePath(); }
   function buildBase() {
-    base = document.createElement('canvas'); base.width = SW; base.height = SH; var c = base.getContext('2d');
-    c.fillStyle = '#fff'; c.fillRect(0, 0, SW, SH); c.lineJoin = 'round';
+    baseKM = KM(); GW = Math.max(1, Math.ceil(X.W * baseKM)); GH = Math.max(1, Math.ceil(X.H * baseKM));
+    base = document.createElement('canvas'); base.width = GW; base.height = GH; var c = base.getContext('2d');
+    c.fillStyle = '#fff'; c.fillRect(0, 0, GW, GH); c.lineJoin = 'round';
     X.all.forEach(function (it) { if (it.bb[2] < X.crop[0] || it.bb[0] > X.crop[2]) return; polyPath(c, it); c.lineWidth = 0.7; c.strokeStyle = '#C4C8CF'; c.stroke(); });
     X.items.forEach(function (it) { var o = it.st; polyPath(c, it); if (o.fill) { c.globalAlpha = Math.max(0.35, o.alpha || 0.5); c.fillStyle = o.fill; c.fill(); c.globalAlpha = 1; } else { c.fillStyle = 'rgba(0,0,0,.08)'; c.fill(); } c.lineWidth = 1.4; c.strokeStyle = o.bcol || '#111827'; c.stroke(); });
-    mask = document.createElement('canvas'); mask.width = SW; mask.height = SH; var m = mask.getContext('2d'); m.fillStyle = '#000';
+    var mk = document.createElement('canvas'); mk.width = GW; mk.height = GH; var m = mk.getContext('2d'); m.fillStyle = '#000';
     X.all.forEach(function (it) { if (it.bb[2] < X.crop[0] || it.bb[0] > X.crop[2] || it.bb[3] < X.crop[1] || it.bb[1] > X.crop[3]) return; polyPath(m, it); m.fill(); m.lineWidth = 2; m.strokeStyle = '#000'; m.stroke(); });
-    G = m.getImageData(0, 0, SW, SH).data;
+    G = m.getImageData(0, 0, GW, GH).data;
   }
-  function overlaps(x, y, w, h) {   // x,y,w,h dalam pt
-    var x0 = Math.max(0, Math.floor(x * KP)), y0 = Math.max(0, Math.floor(y * KP)), x1 = Math.min(SW, Math.ceil((x + w) * KP)), y1 = Math.min(SH, Math.ceil((y + h) * KP)), i, j;
-    for (j = y0; j < y1; j += 2) for (i = x0; i < x1; i += 2) if (G[(j * SW + i) * 4 + 3] > 20) return true;
+  function overlaps(x, y, w, h) {   // pt kertas; hanya untuk memilih letak awal
+    if (!G) return false; var r = mapRect(), f = baseKM / r.kk;
+    var x0 = Math.max(0, Math.floor((x - r.x) * f)), y0 = Math.max(0, Math.floor((y - r.y) * f)), x1 = Math.min(GW, Math.ceil((x + w - r.x) * f)), y1 = Math.min(GH, Math.ceil((y + h - r.y) * f)), i, j;
+    for (j = y0; j < y1; j += 2) for (i = x0; i < x1; i += 2) if (G[(j * GW + i) * 4 + 3] > 20) return true;
     return false;
   }
-  function inside(x, y, w, h) { return x >= -0.01 && y >= -0.01 && x + w <= X.W + 0.01 && y + h <= X.H + 0.01; }
+  function hitOther(x, y, w, h, self) { return ['jdl', 'div', 'leg'].some(function (k) { if (k === self || !T[k].on || T[k].px == null) return false; var o = T[k], so = size(k); return !(x + w < o.px || o.px + so.w < x || y + h < o.py || o.py + so.h < y); }); }
   function autoPlace(kind) {
-    var b = T[kind], m = X.W * 0.012, tries = 0;
-    while (tries < 14) {
-      var sz = size(kind), cs = kind === 'jdl' ? [[m, m], [X.W - sz.w - m, m], [m, X.H - sz.h - m], [X.W - sz.w - m, X.H - sz.h - m]] : [[X.W - sz.w - m, X.H - sz.h - m], [m, X.H - sz.h - m], [X.W - sz.w - m, m], [m, m]], i;
-      for (i = 0; i < 4; i++) { var c = cs[i]; if (inside(c[0], c[1], sz.w, sz.h) && !overlaps(c[0], c[1], sz.w, sz.h) && !(kind === 'leg' && T.jdl.on && T.jdl.px != null && rectHit(c[0], c[1], sz, 'jdl'))) { b.px = c[0]; b.py = c[1]; return true; } }
-      b.s *= 0.88; tries++;
-    }
-    var s2 = size(kind); b.px = X.W - s2.w - m; b.py = X.H - s2.h - m; return false;
+    var b = T[kind], m = P.w * 0.015, sz = size(kind), sy = m, ord = ['jdl', 'div', 'leg'], i;
+    for (i = 0; i < 3 && ord[i] !== kind; i++) if (T[ord[i]].on) sy += size(ord[i]).h + m * 0.4;
+    var cs = [[m, sy], [P.w - sz.w - m, sy], [m, P.h - sz.h - m], [P.w - sz.w - m, P.h - sz.h - m]];
+    for (i = 0; i < 4; i++) { var c = cs[i]; if (c[0] >= 0 && c[1] >= 0 && c[0] + sz.w <= P.w && c[1] + sz.h <= P.h && !overlaps(c[0], c[1], sz.w, sz.h) && !hitOther(c[0], c[1], sz.w, sz.h, kind)) { b.px = c[0]; b.py = c[1]; return; } }
+    b.px = clamp(m, 0, Math.max(0, P.w - sz.w)); b.py = clamp(sy, 0, Math.max(0, P.h - sz.h));
   }
-  function rectHit(x, y, sz, other) { var o = T[other], so = size(other); return o.on && o.px != null && !(x + sz.w < o.px || o.px + so.w < x || y + sz.h < o.py || o.py + so.h < y); }
-  var drag = null, guides = [], badNow = false;
+  var drag = null;
+  function corners(r) { return { tl: [r.x, r.y], tr: [r.x + r.w, r.y], bl: [r.x, r.y + r.h], br: [r.x + r.w, r.y + r.h] }; }
   function paint() {
     var cv = root.querySelector('canvas'), c = cv.getContext('2d'), dpr = cv.width / SW; c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    c.clearRect(0, 0, SW, SH); c.drawImage(base, 0, 0, SW, SH); c.strokeStyle = '#111827'; c.lineWidth = 1; c.strokeRect(0.5, 0.5, SW - 1, SH - 1);
-    ['jdl', 'leg'].forEach(function (k) { var b = T[k]; if (b.on) drawBoxCv(c, k, b.px * KP, b.py * KP, KP, T.sel === k, drag && drag.k === k && badNow); });
-    c.strokeStyle = '#F28C00'; c.lineWidth = 1.5; c.setLineDash([5, 4]); guides.forEach(function (g) { c.beginPath(); if (g[0] === 'x') { c.moveTo(g[1] * KP, 0); c.lineTo(g[1] * KP, SH); } else { c.moveTo(0, g[1] * KP); c.lineTo(SW, g[1] * KP); } c.stroke(); }); c.setLineDash([]);
+    c.clearRect(0, 0, SW, SH); c.fillStyle = '#fff'; c.fillRect(0, 0, SW, SH);
+    var r = mapRect(); c.drawImage(base, r.x * KP, r.y * KP, r.w * KP, r.h * KP); c.strokeStyle = '#C4C8CF'; c.lineWidth = 1; c.strokeRect(0.5, 0.5, SW - 1, SH - 1);
+    ['jdl', 'div', 'leg'].forEach(function (k) { var b = T[k]; if (b.on) drawBoxCv(c, k, b.px * KP, b.py * KP, KP); });
+    var sel = T.sel; if (sel && (sel === 'map' || T[sel].on)) {   // bingkai dan pegangan hanya di layar
+      var q = rectOf(sel); c.save(); c.strokeStyle = '#2563EB'; c.lineWidth = 2; c.setLineDash([6, 4]); c.strokeRect(q.x * KP, q.y * KP, q.w * KP, q.h * KP); c.setLineDash([]);
+      var cs = corners(q); Object.keys(cs).forEach(function (n) { c.fillStyle = '#fff'; c.fillRect(cs[n][0] * KP - 6, cs[n][1] * KP - 6, 12, 12); c.strokeRect(cs[n][0] * KP - 6, cs[n][1] * KP - 6, 12, 12); }); c.restore();
+    }
   }
   function layout() {
-    var st = root.querySelector('.cps'), r = st.getBoundingClientRect(), ar = X.W / X.H, w = r.width, h = w / ar; if (h > r.height) { h = r.height; w = h * ar; }
-    SW = Math.floor(w); SH = Math.floor(h); KP = SW / X.W; var cv = root.querySelector('canvas'), dpr = window.devicePixelRatio || 1;
+    var st = root.querySelector('.cps'), r = st.getBoundingClientRect(), ar = P.w / P.h, w = r.width - 16, h = w / ar; if (h > r.height - 16) { h = r.height - 16; w = h * ar; }
+    SW = Math.max(50, Math.floor(w)); SH = Math.max(50, Math.floor(h)); KP = SW / P.w; var cv = root.querySelector('canvas'), dpr = window.devicePixelRatio || 1;
     cv.style.width = SW + 'px'; cv.style.height = SH + 'px'; cv.width = SW * dpr; cv.height = SH * dpr;
     buildBase();
-    ['jdl', 'leg'].forEach(function (k) { var b = T[k]; if (b.px == null || !inside(b.px, b.py, size(k).w, size(k).h) || overlaps(b.px, b.py, size(k).w, size(k).h)) autoPlace(k); });
-    paint();
+    ['jdl', 'div', 'leg'].forEach(function (k) { var b = T[k]; if (b.px == null) autoPlace(k); var sz = size(k); b.px = clamp(b.px, 0, Math.max(0, P.w - sz.w)); b.py = clamp(b.py, 0, Math.max(0, P.h - sz.h)); });
+    paint(); syncUi();
   }
   function ptr(e) { var cv = root.querySelector('canvas'), r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / KP, (e.clientY - r.top) / KP]; }
-  function hit(p) { var k, order = ['leg', 'jdl']; for (var i = 0; i < 2; i++) { k = order[i]; var b = T[k]; if (!b.on) continue; var sz = size(k); if (p[0] >= b.px && p[0] <= b.px + sz.w && p[1] >= b.py && p[1] <= b.py + sz.h) return k; } return null; }
-  function onDown(e) { var p = ptr(e), k = hit(p); T.sel = k || T.sel; if (k) { drag = { k: k, dx: p[0] - T[k].px, dy: p[1] - T[k].py }; e.target.setPointerCapture(e.pointerId); } syncUi(); paint(); }
+  function hit(p) {
+    var ord = ['leg', 'div', 'jdl'], i, k;
+    for (i = 0; i < 3; i++) { k = ord[i]; if (!T[k].on) continue; var q = rectOf(k); if (p[0] >= q.x && p[0] <= q.x + q.w && p[1] >= q.y && p[1] <= q.y + q.h) return k; }
+    if (T.paper !== 'bebas') { var m = rectOf('map'); if (p[0] >= m.x && p[0] <= m.x + m.w && p[1] >= m.y && p[1] <= m.y + m.h) return 'map'; }
+    return null;
+  }
+  function setAt(k, x, y) { if (k === 'map') { T.map.fx = x / P.w; T.map.fy = y / P.h; } else { T[k].px = x; T[k].py = y; } }
+  function grow(k, ratio, ax, ay, c) {   // ukuran berubah dengan titik jangkar (ax,ay) tetap
+    var q = drag ? drag.q : rectOf(k), b0 = drag ? drag.b0 : (k === 'map' ? T.map.z : T[k].s), lo, hi;
+    if (k === 'map') { var m = mapK(); lo = m.zmin; hi = m.zmax; } else { lo = 0.3; hi = 4; }
+    var right = c.charAt(1) === 'r', bottom = c.charAt(0) === 'b', mx = right ? P.w - ax : ax, my = bottom ? P.h - ay : ay;
+    ratio = Math.min(ratio, hi / b0, mx / q.w, my / q.h); ratio = Math.max(ratio, lo / b0);
+    var w = q.w * ratio, h = q.h * ratio, x = right ? ax : ax - w, y = bottom ? ay : ay - h;
+    if (k === 'map') T.map.z = b0 * ratio; else T[k].s = b0 * ratio; setAt(k, clamp(x, 0, P.w - w), clamp(y, 0, P.h - h));
+  }
+  function onDown(e) {
+    var p = ptr(e), s = T.sel;
+    if (s && (s === 'map' || T[s].on)) {
+      var q = rectOf(s), cs = corners(q), n, d = 22 / KP;
+      for (n in cs) if (Math.abs(p[0] - cs[n][0]) < d && Math.abs(p[1] - cs[n][1]) < d) {
+        var opp = { tl: 'br', tr: 'bl', bl: 'tr', br: 'tl' }[n];
+        drag = { k: s, mode: 'rs', c: n, a: cs[opp], q: q, b0: s === 'map' ? T.map.z : T[s].s, d0: Math.hypot(cs[n][0] - cs[opp][0], cs[n][1] - cs[opp][1]) };
+        e.target.setPointerCapture(e.pointerId); return;
+      }
+    }
+    var k = hit(p); T.sel = k;
+    if (k) { var r = rectOf(k); drag = { k: k, mode: 'mv', dx: p[0] - r.x, dy: p[1] - r.y }; e.target.setPointerCapture(e.pointerId); }
+    syncUi(); paint();
+  }
   function onMove(e) {
-    if (!drag) return; var p = ptr(e), b = T[drag.k], sz = size(drag.k), x = p[0] - drag.dx, y = p[1] - drag.dy, th = 14 / KP, m = X.W * 0.012, g = [];
-    var cx = [[m, 'x'], [X.W - sz.w - m, 'x'], [(X.W - sz.w) / 2, 'x']], cy = [[m, 'y'], [X.H - sz.h - m, 'y'], [(X.H - sz.h) / 2, 'y']], i;
-    for (i = 0; i < 3; i++) if (Math.abs(x - cx[i][0]) < th) { x = cx[i][0]; g.push(['x', i === 1 ? x + sz.w : i === 2 ? x + sz.w / 2 : x]); break; }
-    for (i = 0; i < 3; i++) if (Math.abs(y - cy[i][0]) < th) { y = cy[i][0]; g.push(['y', i === 1 ? y + sz.h : i === 2 ? y + sz.h / 2 : y]); break; }
-    x = Math.max(0, Math.min(X.W - sz.w, x)); y = Math.max(0, Math.min(X.H - sz.h, y));
-    var other = drag.k === 'leg' ? 'jdl' : 'leg';
-    if (overlaps(x, y, sz.w, sz.h) || rectHit(x, y, sz, other)) { badNow = true; guides = []; } else { badNow = false; b.px = x; b.py = y; guides = g; }
+    if (!drag) return; var p = ptr(e), k = drag.k;
+    if (drag.mode === 'rs') { var ratio = Math.hypot(p[0] - drag.a[0], p[1] - drag.a[1]) / (drag.d0 || 1); grow(k, ratio, drag.a[0], drag.a[1], drag.c); }
+    else { var q = rectOf(k); setAt(k, clamp(p[0] - drag.dx, 0, P.w - q.w), clamp(p[1] - drag.dy, 0, P.h - q.h)); }
     paint();
   }
-  function onUp() { drag = null; badNow = false; guides = []; paint(); }
-  function resize(f) {
-    var k = T.sel; if (!k || !T[k].on) return; var b = T[k], s0 = b.s; b.s = Math.max(0.3, Math.min(4, b.s * f)); var sz = size(k), x = Math.min(b.px, X.W - sz.w), y = Math.min(b.py, X.H - sz.h);
-    if (x < 0 || y < 0 || overlaps(x, y, sz.w, sz.h) || rectHit(x, y, sz, k === 'leg' ? 'jdl' : 'leg')) { b.s = s0; HP.toast('Tidak ada ruang kosong untuk ukuran itu', 1500); return; }
-    b.px = x; b.py = y; paint();
+  function onUp() { var was = drag; drag = null; if (was && was.k === 'map' && Math.abs(KM() - baseKM) > 1e-6) buildBase(); paint(); }
+  function scale(f) {
+    var k = T.sel; if (!k || (k !== 'map' && !T[k].on)) return; var q = rectOf(k); grow(k, f, q.x, q.y, 'br');
+    if (k === 'map' && Math.abs(KM() - baseKM) > 1e-6) buildBase(); paint();
   }
-  function syncUi() { ['leg', 'jdl'].forEach(function (k) { var c = root.querySelector('[data-on="' + k + '"]'); if (c) c.checked = T[k].on; }); var sp = root.querySelector('.cpn'); if (sp) sp.textContent = T.sel === 'leg' ? 'Legenda dipilih' : T.sel === 'jdl' ? 'Judul dipilih' : 'Tap kotak untuk memilih'; }
+  function auto() {
+    var k = T.sel; if (!k) return;
+    if (k === 'map') { T.map.fx = null; T.map.fy = null; T.map.z = 1; buildBase(); } else { T[k].px = null; T[k].s = 1; autoPlace(k); }
+    paint();
+  }
+  function syncUi() {
+    ['leg', 'div', 'jdl'].forEach(function (k) { var c = root.querySelector('[data-on="' + k + '"]'); if (c) c.checked = T[k].on; });
+    var s = T.sel, tb = root.querySelector('.tb'), tx = root.querySelector('[data-tx]'), lb = root.querySelector('[data-a="lbl"]'), pn = root.querySelector('.cpl');
+    tb.hidden = !s; if (!s && pn) pn.hidden = true;
+    tx.hidden = !(s === 'jdl' || s === 'div'); if (s === 'jdl') { tx.value = T.kop.judul || ''; tx.placeholder = 'Judul'; } else if (s === 'div') { tx.value = T.kop.div || ''; tx.placeholder = 'Nama divisi / kebun'; }
+    lb.hidden = s !== 'leg'; if (s !== 'leg' && pn) pn.hidden = true;
+    var sp = root.querySelector('.cpn'); sp.textContent = { leg: 'Keterangan dipilih', jdl: 'Judul dipilih', div: 'Divisi/kebun dipilih', map: 'Peta dipilih' }[s] || 'Tap peta atau teks untuk mengubah';
+  }
+  function lblPanel() {
+    var pn = root.querySelector('.cpl'); if (!pn.hidden) { pn.hidden = true; return; }
+    var h = legRows().map(function (r) { return { key: r.key, def: r.ek ? D.ekName(r.key.slice(2)) : D.katName(r.key) }; }); if (X.hatch) h.push({ key: 'hatch', def: 'Arsir = rencana (A/B/C), U = ulang' });
+    pn.innerHTML = h.map(function (r) { return '<input class="cpi" data-lb="' + r.key + '" value="' + esc(T.lbl[r.key] || '') + '" placeholder="' + esc(r.def) + '" autocomplete="off">'; }).join(''); pn.hidden = false;
+  }
 
   // ---------- buat PDF vektor ----------
   function make() {
@@ -206,36 +275,36 @@
                 var fs = Math.min(0.012 * W, (x1 - x0) * 0.55), cxp = (x0 + x1) / 2, cyp = (y0 + y1) / 2; if (fs >= 4) { var tw = fb.widthOfTextAtSize(o.letter, fs); page.drawText(o.letter, { x: cxp - tw / 2, y: cyp - fs * 0.35, size: fs, font: fb, color: rgb(0.07, 0.09, 0.15) }); }
               }
             });
-            // legenda dan judul
-            function tx(txt, x, y, size, bold) { page.drawText(txt, { x: x, y: y, size: size, font: bold ? fb : fr, color: rgb(0.07, 0.09, 0.15) }); }
-            ['jdl', 'leg'].forEach(function (k) {
-              var b = T[k]; if (!b.on) return; var d = dims(k), s = b.s, fs = d.fs * s, pad = d.pad * s, sz = size(k), x = cr[0] + b.px, top = cr[3] - b.py;
-              page.drawRectangle({ x: x, y: top - sz.h, width: sz.w, height: sz.h, color: rgb(1, 1, 1), opacity: 0.96, borderColor: rgb(0.42, 0.45, 0.5), borderWidth: Math.max(0.6, bw * 0.7) });
-              if (k === 'leg') {
-                var yy = top - pad, rh = fs * 1.6, swd = fs * 1.4, rows = legRows();
-                tx('Legenda', x + pad, yy - rh * 0.68, fs * 1.1, 1); yy -= rh;
-                rows.forEach(function (r) { var c = hexRgb(r.col); if (r.ek) eDraw(x + pad + swd / 2 - fb.widthOfTextAtSize('e', fs * 1.3) / 2, yy - rh * 0.72, fs * 1.3, c); else page.drawRectangle({ x: x + pad, y: yy - rh * 0.8, width: swd, height: rh * 0.6, color: rgb(c[0], c[1], c[2]), borderColor: rgb(0.42, 0.45, 0.5), borderWidth: 0.5 }); tx(r.t, x + pad + swd + fs * 0.6, yy - rh * 0.68, fs, 0); yy -= rh; });
-                if (X.hatch) {
-                  var hx = x + pad, hy = yy - rh * 0.8, hw = swd, hh = rh * 0.6, o2 = [Lib.pushGraphicsState(), Lib.moveTo(hx, hy), Lib.lineTo(hx + hw, hy), Lib.lineTo(hx + hw, hy + hh), Lib.lineTo(hx, hy + hh), Lib.closePath(), Lib.clip(), Lib.endPath(), Lib.setStrokingColor(rgb(0.07, 0.09, 0.15)), Lib.setLineWidth(0.6)], t2;
-                  for (t2 = -hh; t2 < hw; t2 += fs * 0.35) o2.push(Lib.moveTo(hx + t2, hy), Lib.lineTo(hx + t2 + hh, hy + hh), Lib.stroke());
-                  o2.push(Lib.popGraphicsState()); page.pushOperators.apply(page, o2);
-                  page.drawRectangle({ x: hx, y: hy, width: hw, height: hh, borderColor: rgb(0.42, 0.45, 0.5), borderWidth: 0.5 });
-                  tx('Arsir = rencana (A/B/C), U = ulang', x + pad + swd + fs * 0.6, yy - rh * 0.68, fs, 0); yy -= rh;
+            // teks halo putih (tanpa kotak/garis)
+            function tx(txt, x, y, size, bold) { var f = bold ? fb : fr, a2; for (a2 = 0; a2 < 8; a2++) page.drawText(txt, { x: x + size * 0.09 * Math.cos(a2 * Math.PI / 4), y: y + size * 0.09 * Math.sin(a2 * Math.PI / 4), size: size, font: f, color: rgb(1, 1, 1) }); page.drawText(txt, { x: x, y: y, size: size, font: f, color: rgb(0.07, 0.09, 0.15) }); }
+            function drawBoxes() {
+              ['jdl', 'div', 'leg'].forEach(function (k) {
+                var b = T[k]; if (!b.on) return; var d = dims(k), s = b.s, fs = d.fs * s, pad = d.pad * s, sz = size(k), x = b.px, top = P.h - b.py;
+                if (k === 'leg') {
+                  var yy = top - pad, rh = fs * 1.6, swd = fs * 1.4, rows = legRows();
+                  rows.forEach(function (r) { var c = hexRgb(r.col); if (r.ek) eDraw(x + pad + swd / 2 - fb.widthOfTextAtSize('e', fs * 1.3) / 2, yy - rh * 0.72, fs * 1.3, c); else page.drawRectangle({ x: x + pad, y: yy - rh * 0.8, width: swd, height: rh * 0.6, color: rgb(c[0], c[1], c[2]), borderColor: rgb(0.42, 0.45, 0.5), borderWidth: 0.5 }); tx(r.t, x + pad + swd + fs * 0.6, yy - rh * 0.68, fs, 0); yy -= rh; });
+                  if (X.hatch) {
+                    var hx = x + pad, hy = yy - rh * 0.8, hw = swd, hh = rh * 0.6, o2 = [Lib.pushGraphicsState(), Lib.moveTo(hx, hy), Lib.lineTo(hx + hw, hy), Lib.lineTo(hx + hw, hy + hh), Lib.lineTo(hx, hy + hh), Lib.closePath(), Lib.clip(), Lib.endPath(), Lib.setStrokingColor(rgb(0.07, 0.09, 0.15)), Lib.setLineWidth(0.6)], t2;
+                    for (t2 = -hh; t2 < hw; t2 += fs * 0.35) o2.push(Lib.moveTo(hx + t2, hy), Lib.lineTo(hx + t2 + hh, hy + hh), Lib.stroke());
+                    o2.push(Lib.popGraphicsState()); page.pushOperators.apply(page, o2);
+                    page.drawRectangle({ x: hx, y: hy, width: hw, height: hh, color: rgb(1, 1, 1), opacity: 0, borderColor: rgb(0.42, 0.45, 0.5), borderWidth: 0.5 });
+                    tx(hatchTxt(), x + pad + swd + fs * 0.6, yy - rh * 0.68, fs, 0); yy -= rh;
+                  }
+                  tx('Total ' + X.nb + ' blok · ' + fmt(X.tot) + ' ha', x + pad, yy - rh * 0.68, fs, 1);
+                } else {
+                  var y2 = top - pad; jlines(k).forEach(function (l) { var h = fs * l.sz * 1.35; tx(l.t, x + pad, y2 - h * 0.78, fs * l.sz, l.b); y2 -= h; });
                 }
-                tx('Total ' + X.nb + ' blok · ' + fmt(X.tot) + ' ha', x + pad, yy - rh * 0.68, fs, 1);
-              } else {
-                var y2 = top - pad; X.jl.forEach(function (l) { var h = fs * l.sz * 1.35; tx(l.t, x + pad, y2 - h * 0.78, fs * l.sz, l.b); y2 -= h; });
-              }
-            });
+              });
+            }
             // potong ke area kebun + skala kertas
-            var cw = cr[2] - cr[0], ch = cr[3] - cr[1], k = 1;
-            if (T.paper !== 'bebas') { var pp = PAPER[T.paper], tw = ch >= cw ? pp[0] : pp[1], th = ch >= cw ? pp[1] : pp[0]; k = Math.min(tw / cw, th / ch); }
+            var mr = mapRect(), kk = mr.kk, bot = P.h - mr.y - mr.h;
             page.node.delete(N.of('Annots')); page.node.delete(N.of('Rotate'));
             ['CropBox', 'TrimBox', 'BleedBox', 'ArtBox'].forEach(function (n) { page.node.delete(N.of(n)); });
-            page.setMediaBox(0, 0, cw * k, ch * k); page.setCropBox(0, 0, cw * k, ch * k);
+            page.setMediaBox(0, 0, P.w, P.h); page.setCropBox(0, 0, P.w, P.h);
             var c0 = page.node.get(N.of('Contents')), items = c0 instanceof Lib.PDFArray ? c0.asArray() : (c0 ? [c0] : []);
-            var pre = ctx.register(ctx.stream('q ' + k.toFixed(6) + ' 0 0 ' + k.toFixed(6) + ' ' + (-cr[0] * k).toFixed(4) + ' ' + (-cr[1] * k).toFixed(4) + ' cm\n')), post = ctx.register(ctx.stream('\nQ'));
+            var pre = ctx.register(ctx.stream('q ' + mr.x.toFixed(3) + ' ' + bot.toFixed(3) + ' ' + mr.w.toFixed(3) + ' ' + mr.h.toFixed(3) + ' re W n ' + kk.toFixed(6) + ' 0 0 ' + kk.toFixed(6) + ' ' + (mr.x - cr[0] * kk).toFixed(4) + ' ' + (bot - cr[1] * kk).toFixed(4) + ' cm\n')), post = ctx.register(ctx.stream('\nQ'));
             page.node.set(N.of('Contents'), ctx.obj([pre].concat(items, [post])));
+            page.getContentStream(false); drawBoxes();
             return doc.save();
           });
         });
@@ -244,25 +313,40 @@
   }
 
   // ---------- layar ----------
-  function close() { if (root) { window.removeEventListener('resize', layout); root.remove(); } root = null; drag = null; }
-  function save() { lsSet('hz.tata', { leg: { on: T.leg.on, fx: T.leg.px / X.W, fy: T.leg.py / X.H, s: T.leg.s }, jdl: { on: T.jdl.on, fx: T.jdl.px / X.W, fy: T.jdl.py / X.H, s: T.jdl.s }, paper: T.paper }); }
+  function close() { if (root) { window.removeEventListener('resize', onResize); root.remove(); } root = null; drag = null; }
+  function onResize() { if (root) layout(); }
+  function save() { var o = { paper: T.paper, map: { z: T.map.z, fx: T.map.fx, fy: T.map.fy } }; ['jdl', 'div', 'leg'].forEach(function (k) { var b = T[k]; o[k] = { on: b.on, s: b.s, fx: b.px == null ? null : b.px / P.w, fy: b.py == null ? null : b.py / P.h }; }); lsSet('hz.tata3', o); }
   function ui() {
     root = document.createElement('div'); root.className = 'cfm cep'; root.setAttribute('data-bk', 'cepat'); document.body.appendChild(root);
-    root.innerHTML = '<div class="cpw"><div class="cph"><h3>Atur tata letak</h3><select data-paper="1"><option value="bebas">Bebas</option><option>A3</option><option>A2</option><option>A1</option><option>A0</option></select></div>' +
-      '<div class="cps"><canvas></canvas></div><div class="cpn">Tap kotak untuk memilih</div>' +
+    root.innerHTML = '<div class="cpw"><div class="cph"><h3>Atur tata letak</h3><select data-paper="1"><option value="bebas">Bebas</option><option value="A4">A4</option><option value="F4">F4 (215×330)</option><option value="A3">A3</option><option value="A2">A2</option><option value="A1">A1</option><option value="A0">A0</option></select></div>' +
+      '<div class="cps"><canvas></canvas></div><div class="cpn"></div>' +
+      '<div class="cpt tb" hidden><input class="cpi" data-tx="1" autocomplete="off" hidden><button class="btn sec" data-a="lbl" hidden>Ubah judul keterangan</button><button class="btn sec" data-a="auto">Otomatis</button><span class="cpz"><button class="btn sec" data-z="0.88">−</button><button class="btn sec" data-z="1.14">+</button></span></div>' +
+      '<div class="cpt cpl" hidden></div>' +
       '<div class="cpt"><input class="cpi" data-fn="1" placeholder="Nama file (boleh diubah): Peta filter" autocomplete="off"></div>' +
-      '<div class="cpt"><label class="ck"><input type="checkbox" data-on="leg"> <span>Legenda</span></label><label class="ck"><input type="checkbox" data-on="jdl"> <span>Judul</span></label><span class="cpz"><button class="btn sec" data-z="0.88">−</button><button class="btn sec" data-z="1.14">+</button></span></div>' +
+      '<div class="cpt"><label class="ck"><input type="checkbox" data-on="jdl"> <span>Judul</span></label><label class="ck"><input type="checkbox" data-on="div"> <span>Divisi</span></label><label class="ck"><input type="checkbox" data-on="leg"> <span>Keterangan</span></label></div>' +
       '<div class="cpf"><button class="btn sec" data-x="1">Batal</button><button class="btn" data-go="1">Cetak PDF</button></div></div>';
     root.querySelector('[data-paper]').value = T.paper;
     var cv = root.querySelector('canvas'); cv.addEventListener('pointerdown', onDown); cv.addEventListener('pointermove', onMove); cv.addEventListener('pointerup', onUp); cv.addEventListener('pointercancel', onUp);
-    root.addEventListener('change', function (e) { var t = e.target; if (t.getAttribute('data-on')) { T[t.getAttribute('data-on')].on = t.checked; if (t.checked) { var k = t.getAttribute('data-on'); if (overlaps(T[k].px, T[k].py, size(k).w, size(k).h)) autoPlace(k); } paint(); } if (t.getAttribute('data-paper')) T.paper = t.value; if (t.getAttribute('data-fn')) T.fn = t.value; });
+    root.addEventListener('change', function (e) {
+      var t = e.target, k = t.getAttribute('data-on');
+      if (k) { T[k].on = t.checked; if (!t.checked && T.sel === k) T.sel = null; if (t.checked && T[k].px == null) autoPlace(k); syncUi(); paint(); }
+      if (t.getAttribute('data-paper')) { var fr = {}; ['jdl', 'div', 'leg'].forEach(function (k) { fr[k] = [T[k].px / P.w, T[k].py / P.h]; }); T.paper = t.value; P = paperDims(); ['jdl', 'div', 'leg'].forEach(function (k) { T[k].px = fr[k][0] * P.w; T[k].py = fr[k][1] * P.h; }); T.map.z = Math.min(T.map.z || 1, mapK().zmax); if (T.paper === 'bebas') T.sel = T.sel === 'map' ? null : T.sel; layout(); }
+      if (t.getAttribute('data-fn')) T.fn = t.value;
+    });
+    root.addEventListener('input', function (e) {
+      var t = e.target;
+      if (t.hasAttribute('data-tx')) { var kp = lsGet('hz.kop', {}); if (T.sel === 'jdl') { T.kop.judul = t.value; kp.judul = t.value; } else { T.kop.div = t.value; kp.div = t.value; } lsSet('hz.kop', kp); paint(); }
+      if (t.hasAttribute('data-lb')) { var key = t.getAttribute('data-lb'); if (t.value.trim()) T.lbl[key] = t.value; else delete T.lbl[key]; lsSet('hz.cepLbl', T.lbl); paint(); }
+    });
     root.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('button'); if (!b) return;
-      if (b.getAttribute('data-z')) { resize(+b.getAttribute('data-z')); return; }
+      if (b.getAttribute('data-z')) { scale(+b.getAttribute('data-z')); return; }
+      if (b.getAttribute('data-a') === 'auto') { auto(); return; }
+      if (b.getAttribute('data-a') === 'lbl') { lblPanel(); return; }
       if (b.getAttribute('data-x')) { close(); return; }
       if (b.getAttribute('data-go')) go();
     });
-    window.addEventListener('resize', layout); setTimeout(function () { layout(); syncUi(); }, 30);
+    window.addEventListener('resize', onResize); setTimeout(layout, 30);
   }
   function go() {
     save(); HP.toast('Membuat PDF vektor…', 2500);
@@ -281,8 +365,10 @@
       loadLib().then(function (Lib) {
         return Lib.PDFDocument.create().then(function (tmp) { return tmp.embedFont(Lib.StandardFonts.Helvetica).then(function (r) { return tmp.embedFont(Lib.StandardFonts.HelveticaBold).then(function (b) { return { r: r, b: b }; }); }); });
       }).then(function (fonts) { return prepare().then(function (x) { x.fonts = fonts; return x; }); }).then(function (x) {
-        X = x; var sv = lsGet('hz.tata', {}), a = sv.leg || {}, b = sv.jdl || {};
-        T = { leg: { on: a.on !== false, s: a.s || 1, px: a.fx != null ? a.fx * X.W : null, py: a.fy != null ? a.fy * X.H : null }, jdl: { on: b.on !== false, s: b.s || 1, px: b.fx != null ? b.fx * X.W : null, py: b.fy != null ? b.fy * X.H : null }, paper: sv.paper || 'bebas', sel: null, fn: '' };
+        X = x; var sv = lsGet('hz.tata3', {}), a = sv.leg || {}, b = sv.jdl || {}, c = sv.div || {}, m = sv.map || {};
+        function bx(o) { return { on: o.on !== false, s: o.s || 1, fx: o.fx == null ? null : o.fx, fy: o.fy == null ? null : o.fy, px: null, py: null }; }
+        T = { leg: bx(a), div: bx(c), jdl: bx(b), map: { z: m.z || 1, fx: m.fx == null ? null : m.fx, fy: m.fy == null ? null : m.fy }, paper: sv.paper || 'bebas', sel: null, fn: '', kop: lsGet('hz.kop', {}), lbl: lsGet('hz.cepLbl', {}) };
+        P = paperDims(); ['leg', 'div', 'jdl'].forEach(function (k) { var o = ({ leg: a, div: c, jdl: b })[k]; if (o.fx != null) { T[k].px = o.fx * P.w; T[k].py = o.fy * P.h; } });
         ui();
       }).catch(function (e) { HP.toast(e && e.message || String(e), 3500); });
     },

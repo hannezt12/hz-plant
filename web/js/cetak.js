@@ -51,10 +51,10 @@
     return { byK: byK, byB: byB, keys: keys, ha: ha };
   }
   // bagian ringkasan: gabung -> 1 bagian, pisah -> 1 per jenis
-  function sections(data) { var r = sections0(data); r.forEach(function (sec) { sec.ek = ekOf(sec); }); return r; }
-  function sections0(data) {
-    if (C.gabung) {
-      var it = {}, i; Object.keys(data.rcn).forEach(function (n) { it[n] = data.rcn[n]; it[n].rcn = true; }); Object.keys(data.krj).forEach(function (n) { it[n] = data.krj[n]; it[n].rcn = false; });
+  function sections(data, gab) { var r = sections0(data, gab); r.forEach(function (sec) { sec.ek = ekOf(sec); }); return r; }
+  function sections0(data, gab) {
+    if (gab) {
+      var it = {}, i; Object.keys(data.rcn).forEach(function (n) { it[n] = data.rcn[n]; it[n].rcn = true; }); Object.keys(data.krj).forEach(function (n) { var k = data.krj[n], pl = it[n]; it[n] = k; k.rcn = false; if (pl) k.pl = pl; });
       var t = C.krj && C.rcn ? 'Rencana dan hasil kerja' : C.krj ? 'Hasil kerja' : 'Rencana kerja';
       return [{ id: 'gab', title: t, items: it, tenaga: !!C.krj }];
     }
@@ -80,7 +80,12 @@
   }
 
   // ---------- gambar ----------
-  function sz() { return C.ori === 'l' ? [1754, 1240] : [1240, 1754]; }
+  // ukuran kertas (mm, pendek x panjang). Tata letak digambar pada ruang rancangan 1240 px sisi pendek, lalu diskalakan ke ukuran kertas (A4 = 150 dpi).
+  var PAPER = { a4: ['A4', 210, 297], f4: ['F4', 215, 330], a3: ['A3', 297, 420], a2: ['A2', 420, 594], a1: ['A1', 594, 841], a0: ['A0', 841, 1189] };
+  function pap() { return PAPER[C.paper] || PAPER.a4; }
+  function sz() { var q = pap(), L = Math.round(1240 * q[2] / q[1]); return C.ori === 'l' ? [L, 1240] : [1240, L]; }
+  function rr() { var q = pap(); return Math.min(q[1] / 25.4 * 150, 2000) / 1240; }
+  function newPage(W, H) { var cv = document.createElement('canvas'), r = rr(); cv.width = Math.round(W * r); cv.height = Math.round(H * r); cv.getContext('2d').scale(cv.width / W, cv.height / H); return cv; }
   function head(ctx, W, auto, sub, useJ) {
     ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, 4000); ctx.fillStyle = '#111827'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     var t = ((useJ && C.judul) || auto).toUpperCase(), fs = 44; ctx.font = 'bold ' + fs + 'px sans-serif'; while (ctx.measureText(t).width > W - 80 && fs > 24) { fs -= 2; ctx.font = 'bold ' + fs + 'px sans-serif'; }
@@ -96,8 +101,9 @@
   }
   function legend(ctx, x, y, keys, hatch, grp) {
     ctx.font = '26px sans-serif'; ctx.textBaseline = 'middle'; var yy = y;
-    keys.forEach(function (k) { if (D.isEk(k)) { ctx.save(); ctx.font = 'bold 40px sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 8; ctx.strokeStyle = '#fff'; ctx.strokeText('e', x + 32, yy + 21); ctx.fillStyle = colOf(k); ctx.fillText('e', x + 32, yy + 21); ctx.restore(); ctx.font = '26px sans-serif'; } else { ctx.fillStyle = colOf(k); ctx.fillRect(x, yy, 64, 40); ctx.strokeStyle = '#9CA3AF'; ctx.lineWidth = 2; ctx.strokeRect(x, yy, 64, 40); } ctx.fillStyle = '#111827'; ctx.fillText(nmOf(k) + (grp ? '   ' + fmt(grp[k]) + ' ha' : ''), x + 80, yy + 21); yy += 54; });
-    if (hatch) { ctx.fillStyle = '#fff'; ctx.fillRect(x, yy, 64, 40); ctx.strokeStyle = '#9CA3AF'; ctx.strokeRect(x, yy, 64, 40); ctx.save(); ctx.beginPath(); ctx.rect(x, yy, 64, 40); ctx.clip(); ctx.strokeStyle = '#111827'; ctx.lineWidth = 2; for (var i = -40; i < 70; i += 10) { ctx.beginPath(); ctx.moveTo(x + i, yy + 40); ctx.lineTo(x + i + 40, yy); ctx.stroke(); } ctx.restore(); ctx.fillStyle = '#111827'; ctx.fillText('Arsir = rencana (A/B/C)', x + 80, yy + 21); }
+    function hl(t, tx, ty) { ctx.save(); ctx.lineJoin = 'round'; ctx.lineWidth = 7; ctx.strokeStyle = '#fff'; ctx.strokeText(t, tx, ty); ctx.fillStyle = '#111827'; ctx.fillText(t, tx, ty); ctx.restore(); }
+    keys.forEach(function (k) { if (D.isEk(k)) { ctx.save(); ctx.font = 'bold 40px sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 8; ctx.strokeStyle = '#fff'; ctx.strokeText('e', x + 32, yy + 21); ctx.fillStyle = colOf(k); ctx.fillText('e', x + 32, yy + 21); ctx.restore(); ctx.font = '26px sans-serif'; } else { ctx.fillStyle = colOf(k); ctx.fillRect(x, yy, 64, 40); ctx.strokeStyle = '#9CA3AF'; ctx.lineWidth = 2; ctx.strokeRect(x, yy, 64, 40); } hl(nmOf(k) + (grp ? '   ' + fmt(grp[k]) + ' ha' : ''), x + 80, yy + 21); yy += 54; });
+    if (hatch) { ctx.fillStyle = '#fff'; ctx.fillRect(x, yy, 64, 40); ctx.strokeStyle = '#9CA3AF'; ctx.strokeRect(x, yy, 64, 40); ctx.save(); ctx.beginPath(); ctx.rect(x, yy, 64, 40); ctx.clip(); ctx.strokeStyle = '#111827'; ctx.lineWidth = 2; for (var i = -40; i < 70; i += 10) { ctx.beginPath(); ctx.moveTo(x + i, yy + 40); ctx.lineTo(x + i + 40, yy); ctx.stroke(); } ctx.restore(); hl('Arsir = rencana (A/B/C)', x + 80, yy + 21); }
     ctx.textBaseline = 'alphabetic';
   }
   function cards(ctx, x, y, w, list) {
@@ -115,7 +121,6 @@
   }
   function drawLeg(ctx, x, y, s, d, keys, hasR, grp, col, lwd) {
     ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
-    ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.fillRect(0, 0, d.w, d.h); ctx.strokeStyle = col || '#9CA3AF'; ctx.lineWidth = lwd || 2; ctx.strokeRect(0, 0, d.w, d.h);
     legend(ctx, 14, 10, keys, hasR, grp); ctx.restore();
   }
   function free(m, x, y, w, h) {
@@ -129,7 +134,7 @@
     if (lay && lay.s) { s = lay.s; x = m.M + lay.fx * m.aw; y = m.top + lay.fy * m.ah; if (free(m, x, y, d.w * s, d.h * s)) return { x: x, y: y, s: s }; }
     for (t = 0; t < 14; t++) {
       w = d.w * s; h = d.h * s;
-      cs = [[m.M + m.aw - w - mg, m.top + mg], [m.M + mg, m.top + mg], [m.M + m.aw - w - mg, m.top + m.ah - h - mg], [m.M + mg, m.top + m.ah - h - mg]];
+      cs = [[m.M + mg, m.top + mg], [m.M + m.aw - w - mg, m.top + mg], [m.M + m.aw - w - mg, m.top + m.ah - h - mg], [m.M + mg, m.top + m.ah - h - mg]];
       for (i = 0; i < 4; i++) if (free(m, cs[i][0], cs[i][1], w, h)) return { x: cs[i][0], y: cs[i][1], s: s };
       for (y = m.top + mg; y + h <= m.top + m.ah; y += 30) for (x = m.M + m.aw - w - mg; x >= m.M; x -= 30) if (free(m, x, y, w, h)) return { x: x, y: y, s: s };
       s *= 0.88;
@@ -159,35 +164,42 @@
   }
   function mapPage(G, sec, sub, opt) {
     opt = opt || {};
-    var S = sz(), W = S[0], H = S[1], cv = document.createElement('canvas'); cv.width = W; cv.height = H; var ctx = cv.getContext('2d');
+    var S = sz(), W = S[0], H = S[1], cv = newPage(W, H); var ctx = cv.getContext('2d');
     var st = stats(sec), y0 = head(ctx, W, 'Peta ' + sec.title, sub, true);
     var cl = [['Blok', st.n], ['Luas (ha)', fmt(st.ha)], ['% dari luas seluruh blok', (st.ha / (allHa() || 1) * 100).toFixed(1).replace('.', ',') + '%']];
-    if (sec.id === 'gab' && C.krj && C.rcn) { var dn = 0, pl = 0; Object.keys(sec.items).forEach(function (k) { var x = sec.items[k]; if (x.rcn) pl += x.ha; else dn += x.ha; }); cl.push(['Selesai / total pekerjaan', fmt(dn) + ' / ' + fmt(dn + pl)]); }
+    if (sec.id === 'gab' && C.krj && C.rcn) { var dn = 0, pl = 0; Object.keys(sec.items).forEach(function (k) { var x = sec.items[k]; if (x.rcn) pl += x.ha; else { dn += x.ha; if (x.pl) pl += x.pl.ha; } }); cl.push(['Selesai / total pekerjaan', fmt(dn) + ' / ' + fmt(dn + pl)]); }
     var top = cards(ctx, 40, y0, W - 80, cl);
+    if (opt.base) return cv;
+    if (opt.mapOnly) ctx.clearRect(0, 0, W, H);
     var M = 40, bot = 40, aw = W - 2 * M, ah = H - top - bot, items = G.items.filter(function (it) { return !C.fit || sec.items[it.b.name]; });
     if (!items.length) items = G.items;
     var X0 = 1e12, X1 = -1e12, Y0 = 1e12, Y1 = -1e12; items.forEach(function (it) { if (it.bb[0] < X0) X0 = it.bb[0]; if (it.bb[2] > X1) X1 = it.bb[2]; if (it.bb[1] < Y0) Y0 = it.bb[1]; if (it.bb[3] > Y1) Y1 = it.bb[3]; });
-    var s = Math.max((X1 - X0) / aw, (Y1 - Y0) / ah) * 1.04, cx = (X0 + X1) / 2, cy = (Y0 + Y1) / 2;
-    function px(q) { return [M + aw / 2 + (q[0] - cx) / s, top + ah / 2 - (q[1] - cy) / s]; }
-    ctx.save(); ctx.beginPath(); ctx.rect(M, top, aw, ah); ctx.clip(); ctx.lineJoin = 'round';
+    // peta: default menempel kanan-bawah (sisa ruang kiri/atas untuk tabel); bisa digeser dan diatur ukurannya, tetap di dalam kertas
+    var bwd = X1 - X0, bhd = Y1 - Y0, s0 = Math.max(bwd / (aw * 0.76), bhd / ah) * 1.02, smin = Math.max(bwd / aw, bhd / ah) * 1.001, mp = opt.mp || C.mp || {};
+    var zmax = Math.max(1, s0 / smin), z = Math.max(0.3, Math.min(zmax, +mp.z || 1)), s = s0 / z, rw = bwd / s, rh = bhd / s;
+    var rx = mp.fx != null ? M + mp.fx * aw : M + aw - rw, ry = mp.fy != null ? top + mp.fy * ah : top + ah - rh;
+    rx = Math.max(M, Math.min(M + aw - rw, rx)); ry = Math.max(top, Math.min(top + ah - rh, ry));
+    function px(q) { return [rx + (q[0] - X0) / s, ry + (Y1 - q[1]) / s]; }
+    ctx.save(); ctx.beginPath(); ctx.rect(rx, ry, rw, rh); ctx.clip(); ctx.lineJoin = 'round';
     function pathOn(c, it) { c.beginPath(); it.P.forEach(function (q, i) { var p = px(q); if (i) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); }); c.closePath(); }
     function path(it) { pathOn(ctx, it); }
     var hit = [], used = {}, hasR = false;
     G.items.forEach(function (it) { var x = sec.items[it.b.name]; path(it); if (!x) { ctx.fillStyle = '#FAFAFA'; ctx.fill(); ctx.lineWidth = 1; ctx.strokeStyle = '#D1D5DB'; ctx.stroke(); } else hit.push([it, x]); });
+    hit.slice().forEach(function (h) { if (h[1].pl) hit.push([h[0], Object.assign({}, h[1].pl, { rcn: true, ov: true })]); });  // blok berhasil + rencana: arsir rencana di atas warna hasil
     hit.forEach(function (h) {
       var it = h[0], x = h[1], c = colOf(x.key); used[x.key] = 1; path(it);
-      if (x.rcn) { hasR = true; ctx.fillStyle = HP.warna.rgba(c, 0.3); ctx.fill(); ctx.save(); ctx.clip(); ctx.strokeStyle = c; ctx.lineWidth = 2; var bb = it.bb, p0 = px([bb[0], bb[3]]), p1 = px([bb[2], bb[1]]); for (var i = p0[0] - (p1[1] - p0[1]); i < p1[0]; i += 7) { ctx.beginPath(); ctx.moveTo(i, p1[1]); ctx.lineTo(i + (p1[1] - p0[1]), p0[1]); ctx.stroke(); } ctx.restore(); path(it); }
+      if (x.rcn) { hasR = true; if (!x.ov) { ctx.fillStyle = HP.warna.rgba(c, 0.3); ctx.fill(); } ctx.save(); ctx.clip(); ctx.strokeStyle = x.ov ? 'rgba(17,24,39,.75)' : c; ctx.lineWidth = x.ov ? 1.8 : 2; var bb = it.bb, p0 = px([bb[0], bb[3]]), p1 = px([bb[2], bb[1]]); for (var i = p0[0] - (p1[1] - p0[1]); i < p1[0]; i += 7) { ctx.beginPath(); ctx.moveTo(i, p1[1]); ctx.lineTo(i + (p1[1] - p0[1]), p0[1]); ctx.stroke(); } ctx.restore(); path(it); }
       else {
         ctx.fillStyle = HP.warna.rgba(c, 0.85); ctx.fill();
         var AI = HP.warna.info(it.b.name);   // survei Ulang yang belum selesai diulang: arsir tebal arah silang + huruf U
         if (AI && AI.pend[x.k]) { x.ul = true; ctx.save(); ctx.clip(); ctx.strokeStyle = 'rgba(17,24,39,.7)'; ctx.lineWidth = 4; var b2 = it.bb, q0 = px([b2[0], b2[3]]), q1 = px([b2[2], b2[1]]), hh = q1[1] - q0[1]; for (var j = q0[0]; j < q1[0] + hh; j += 10) { ctx.beginPath(); ctx.moveTo(j, q0[1]); ctx.lineTo(j - hh, q1[1]); ctx.stroke(); } ctx.restore(); path(it); }
       }
-      ctx.lineWidth = 1.6; ctx.strokeStyle = '#111827'; ctx.stroke();
+      if (!x.ov) { ctx.lineWidth = 1.6; ctx.strokeStyle = '#111827'; ctx.stroke(); }
     });
     hit.forEach(function (h) { if (!h[1].ul) return; var it = h[0], pw = (it.bb[2] - it.bb[0]) / s, ph = (it.bb[3] - it.bb[1]) / s, fz = Math.max(14, Math.min(40, Math.min(pw, ph) * 0.5)), p = px(it.c); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; ctx.font = 'bold ' + fz + 'px sans-serif'; ctx.lineWidth = fz / 4; ctx.strokeStyle = '#fff'; ctx.strokeText('U', p[0], p[1]); ctx.fillStyle = '#111827'; ctx.fillText('U', p[0], p[1]); });
     if (C.nomor) {
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#111827'; var fs = Math.max(5, +C.fs || 12); ctx.font = 'bold ' + fs + 'px sans-serif';
-      hit.forEach(function (h) { var it = h[0], nm = D.nb(it.b.name), pw = (it.bb[2] - it.bb[0]) / s, ph = (it.bb[3] - it.bb[1]) / s; if (ctx.measureText(nm).width > pw * 1.05 || fs * 1.1 > ph) return; var p = px(it.c); ctx.fillText(nm, p[0], p[1]); });
+      hit.forEach(function (h) { if (h[1].ov) return; var it = h[0], nm = D.nb(it.b.name), pw = (it.bb[2] - it.bb[0]) / s, ph = (it.bb[3] - it.bb[1]) / s; if (ctx.measureText(nm).width > pw * 1.05 || fs * 1.1 > ph) return; var p = px(it.c); ctx.fillText(nm, p[0], p[1]); });
     }
     // huruf A/B/C: satu per kelompok blok bersentuhan, di tengah kelompok (blok sendiri: di tengah blok)
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
@@ -201,17 +213,17 @@
       var ks = EK.byB[it.b.name]; if (!ks) return; var p = px(it.c), fz = Math.max(16, Math.min(34, ((it.bb[3] - it.bb[1]) / s) * 0.4)); ctx.font = 'bold ' + fz + 'px sans-serif';
       ks.forEach(function (k, j) { var ex = p[0] + (j - (ks.length - 1) / 2) * fz * 0.9, ey = p[1] + fz * 0.9; ctx.lineWidth = fz * 0.42; ctx.strokeStyle = 'rgba(0,0,0,.75)'; ctx.strokeText('e', ex, ey); ctx.lineWidth = fz * 0.24; ctx.strokeStyle = '#fff'; ctx.strokeText('e', ex, ey); ctx.fillStyle = D.ekCol(k); ctx.fillText('e', ex, ey); });
     });
-    ctx.restore(); ctx.strokeStyle = '#111827'; ctx.lineWidth = 2; ctx.strokeRect(M, top, aw, ah);
+    ctx.restore(); ctx.strokeStyle = '#111827'; ctx.lineWidth = 2; ctx.strokeRect(rx, ry, rw, rh);
     // skala batang (kiri bawah) + panah utara (kiri atas)
-    var ms = [100, 200, 500, 1000, 2000, 5000], L = ms[0], i2; for (i2 = 0; i2 < ms.length; i2++) if (ms[i2] / s <= aw * 0.25) L = ms[i2];
-    var lp = L / s, bx = M + 24, by = top + ah - 26, ax = M + 44, ay = top + 90;
+    var ms = [100, 200, 500, 1000, 2000, 5000], L = ms[0], i2; for (i2 = 0; i2 < ms.length; i2++) if (ms[i2] / s <= rw * 0.25) L = ms[i2];
+    var lp = L / s, bx = rx + 24, by = ry + rh - 26, ax = rx + 44, ay = ry + 90;
     // peta penghalang untuk tabel keterangan: semua poligon + skala + panah
     var mk = document.createElement('canvas'); mk.width = W; mk.height = H; var mc = mk.getContext('2d'); mc.fillStyle = '#000'; mc.strokeStyle = '#000'; mc.lineWidth = 3; mc.lineJoin = 'round';
-    mc.save(); mc.beginPath(); mc.rect(M, top, aw, ah); mc.clip(); G.items.forEach(function (it) { pathOn(mc, it); mc.fill(); mc.stroke(); }); mc.restore();
+    mc.save(); mc.beginPath(); mc.rect(rx, ry, rw, rh); mc.clip(); G.items.forEach(function (it) { pathOn(mc, it); mc.fill(); mc.stroke(); }); mc.restore();
     mc.fillRect(bx - 10, by - 40, lp + 20, 58); mc.fillRect(ax - 28, ay - 78, 56, 100);
     var m = { M: M, top: top, aw: aw, ah: ah, W: W, H: H, data: mc.getImageData(0, 0, W, H).data };
     var keys = (C.warna === 'grup' ? ['pre', 'spot', 'post', 'mek'] : STG).filter(function (k) { return used[k]; }).concat(EK.keys), lgrp = Object.assign({}, st.grp, EK.ha), d = legDims(ctx, keys, hasR, lgrp);
-    cv._m = { m: m, d: d, keys: keys, hasR: hasR, grp: lgrp };
+    cv._m = { m: m, d: d, keys: keys, hasR: hasR, grp: lgrp, R: { x: rx, y: ry, w: rw, h: rh, z: z, zmax: zmax } };
     if (!opt.noLeg) { var pl2 = place(m, d, C.lay); drawLeg(ctx, pl2.x, pl2.y, pl2.s, d, keys, hasR, lgrp); }
     ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fillRect(bx - 10, by - 40, lp + 20, 58); ctx.strokeStyle = '#111827'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(bx, by - 10); ctx.lineTo(bx, by); ctx.lineTo(bx + lp, by); ctx.lineTo(bx + lp, by - 10); ctx.stroke();
     ctx.fillStyle = '#111827'; ctx.font = '20px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText(L >= 1000 ? (L / 1000) + ' km' : L + ' m', bx + 4, by - 16);
@@ -233,7 +245,7 @@
     ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; return y + rows.length * rh;
   }
   function sumPage(secs, sts, sub) {
-    var S = sz(), W = S[0], H = S[1], cv = document.createElement('canvas'); cv.width = W; cv.height = H; var ctx = cv.getContext('2d');
+    var S = sz(), W = S[0], H = S[1], cv = newPage(W, H); var ctx = cv.getContext('2d');
     var y = head(ctx, W, 'Ringkasan pekerjaan', sub, false) + 14;
     secs.forEach(function (sec, si) {
       var st = sts[si], ov = C.ov[sec.id] || {};
@@ -269,7 +281,7 @@
   function listPages(sec, st, sub) {
     var S = sz(), W = S[0], H = S[1], cols = W > H ? 6 : 4, cw = (W - 80) / cols, rh = 36, pages = [], ctx, y;
     var byK = {}; Object.keys(sec.items).forEach(function (n) { var x = sec.items[n]; (byK[x.key] = byK[x.key] || []).push([n, x]); });
-    function np(cont) { var cv = document.createElement('canvas'); cv.width = W; cv.height = H; ctx = cv.getContext('2d'); y = head(ctx, W, 'Daftar blok - ' + sec.title, sub, false) + 14; pages.push(cv); }
+    function np(cont) { var cv = newPage(W, H); ctx = cv.getContext('2d'); y = head(ctx, W, 'Daftar blok - ' + sec.title, sub, false) + 14; pages.push(cv); }
     np();
     st.order.forEach(function (k) {
       var L = byK[k].sort(listCmp), i = 0, first = true;
@@ -308,7 +320,7 @@
   function build() {
     var data = compute(), secs = sections(data), G = HP.kolase.util.geo(), sub = 'Pengendalian Gulma  ·  ' + dmy(C.from) + ' s/d ' + dmy(C.to), sts = secs.map(stats), pages = [], tot = 0;
     sts.forEach(function (s) { tot += s.n; }); if (!tot) return { pages: [], n: 0 };
-    secs.forEach(function (sec) { pages.push(mapPage(G, sec, sub)); });
+    var gs = sections(data, true); if (gs.length) pages.push(mapPage(G, gs[0], sub));
     pages.push(sumPage(secs, sts, sub));
     secs.forEach(function (sec, i) { if (sts[i].n) listPages(sec, sts[i], sub).forEach(function (c) { pages.push(c); }); });
     var S = sz(); pages.forEach(function (cv, i) { foot(cv.getContext('2d'), S[0], S[1], i + 1, pages.length); });
@@ -330,7 +342,7 @@
       var U = HP.kolase.util, base = fname(), S = sz(), p;
       if (kind === 'png') p = Promise.all(all.map(function (cv) { return U.blobOf(cv, 'image/png'); })).then(function (bs) { return bs.map(function (b, n) { return { name: base + (all.length > 1 ? ' ' + (n + 1) : '') + '.png', blob: b, mime: 'image/png' }; }); });
       else p = U.jspdf().then(function (J) {
-        var d = new J({ unit: 'pt', format: 'a4', orientation: C.ori === 'l' ? 'landscape' : 'portrait' }), w = d.internal.pageSize.getWidth(), h = d.internal.pageSize.getHeight();
+        var q = pap(), d = new J({ unit: 'mm', format: [q[1], q[2]], orientation: C.ori === 'l' ? 'landscape' : 'portrait' }), w = d.internal.pageSize.getWidth(), h = d.internal.pageSize.getHeight();
         all.forEach(function (cv, n) { if (n) d.addPage(); d.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, w, h); });
         return [{ name: base + '.pdf', blob: d.output('blob'), mime: 'application/pdf' }];
       });
@@ -351,11 +363,12 @@
     h += '<div class="gh">Tahap</div><div class="cks">' + NM.map(function (x, i) { return '<label class="ck"><input type="checkbox" data-st="' + i + '"' + (C.st[i] ? ' checked' : '') + '> <span><i class="kd" style="background:' + D.set.stage[STG[i]] + '"></i>' + x + '</span></label>'; }).join('') + '</div>';
     h += '<div class="gh">Periode</div><div class="g2"><label>Dari<input type="date" data-d="from" value="' + C.from + '"></label><label>Sampai<input type="date" data-d="to" value="' + C.to + '"></label></div>';
     h += '<div class="seg" style="margin-top:8px"><button data-o="warna:tahap" class="' + (C.warna === 'tahap' ? 'on' : '') + '">Warna per tahap</button><button data-o="warna:grup" class="' + (C.warna === 'grup' ? 'on' : '') + '">Per kelompok</button></div>';
+    h += '<label>Ukuran kertas<select data-t="paper">' + Object.keys(PAPER).map(function (k) { return '<option value="' + k + '"' + (C.paper === k ? ' selected' : '') + '>' + PAPER[k][0] + ' (' + PAPER[k][1] + ' x ' + PAPER[k][2] + ' mm)</option>'; }).join('') + '</select></label>';
     h += '<div class="seg" style="margin-top:8px"><button data-o="ori:p" class="' + (C.ori === 'p' ? 'on' : '') + '">Potret</button><button data-o="ori:l" class="' + (C.ori === 'l' ? 'on' : '') + '">Lanskap</button></div>';
     h += '<div class="cks" style="margin-top:8px">' + (C.warna === 'grup' ? cb('mekSendiri', 'Mekanis sebagai kelompok sendiri', C.mekSendiri) : '') + (HP.filt.active() ? cb('filter', 'Ikut filter peta yang aktif', C.filter) : '') + cb('fit', 'Peta pas ke blok yang tampil', C.fit) + '</div>';
     h += '<div class="gh">Kop dan nomor blok</div>' + kopFields() + '<label>Pengawas penanggung jawab<select data-t="pw"><option value="">(kosong)</option>' + (D.lists.pengawas || []).map(function (v) { return '<option' + (C.pw === v.nama ? ' selected' : '') + '>' + esc(v.nama) + '</option>'; }).join('') + '</select></label>';
     h += '<div class="cks" style="margin-top:8px">' + cb('nomor', 'Tampilkan no blok di peta', C.nomor) + '</div>' + (C.nomor ? '<label>Ukuran angka no blok (px)<input type="number" inputmode="numeric" data-t="fs" min="5" max="30" value="' + esc(C.fs) + '"></label>' : '');
-    h += '<div class="gh">Tabel keterangan dan nama file</div><button class="btn sec" data-lay="1">Atur letak tabel keterangan</button><label>Nama file (boleh diubah)<input data-t="fn" value="' + esc(C.fn) + '" placeholder="' + esc(autoFn()) + '" autocomplete="off"></label><div class="muted">hzplant ' + esc(clean(C.fn) || autoFn()) + ' ' + dshort() + '</div>';
+    h += '<div class="gh">Tabel keterangan dan nama file</div><button class="btn sec" data-lay="1">Atur letak peta dan tabel keterangan</button><label>Nama file (boleh diubah)<input data-t="fn" value="' + esc(C.fn) + '" placeholder="' + esc(autoFn()) + '" autocomplete="off"></label><div class="muted">hzplant ' + esc(clean(C.fn) || autoFn()) + ' ' + dshort() + '</div>';
     h += '<div class="muted"><b>' + n + ' blok · ' + fmt(ha) + ' ha</b> pada cetakan</div>';
     secs.forEach(function (sec, si) {
       var st = sts[si], ov = C.ov[sec.id] || {}; h += '<div class="gh">Ringkasan: ' + esc(sec.title) + '</div>';
@@ -390,45 +403,78 @@
   var eroot = null;
   function layEdit() {
     if (eroot) return;
-    var secs = sections(compute()).filter(function (q) { return Object.keys(q.items).length; });
+    var secs = sections(compute(), true).filter(function (q) { return Object.keys(q.items).length; });
     if (!secs.length) { HP.toast('Belum ada blok pada pilihan ini', 2200); return; }
     HP.toast('Menyiapkan…', 1000);
     setTimeout(function () {
-      var cv = mapPage(HP.kolase.util.geo(), secs[0], '', { noLeg: true }), I = cv._m, m = I.m, L = place(m, I.d, C.lay), SW = 0, SH = 0, KP = 1, drag = null, guides = [], bad = false;
+      var G = HP.kolase.util.geo(), sec = secs[0], base = mapPage(G, sec, '', { noLeg: true, base: true }), mpS = Object.assign({}, C.mp || {});
+      function mapL(mp) { return mapPage(G, sec, '', { noLeg: true, mapOnly: true, mp: mp }); }
+      var ml = mapL(mpS), I = ml._m, m = I.m, L = place(m, I.d, C.lay), R = Object.assign({}, I.R), R0 = Object.assign({}, I.R), SW = 0, SH = 0, KP = 1, drag = null, guides = [], bad = false, act = null;
+      var W0 = m.W;
       eroot = document.createElement('div'); eroot.className = 'cfm cep'; eroot.setAttribute('data-bk', 'cetak'); document.body.appendChild(eroot);
-      eroot.innerHTML = '<div class="cpw"><div class="cph"><h3>Letak tabel keterangan</h3></div><div class="cps"><canvas></canvas></div><div class="cpn">Geser tabel; garis oranye = pas ke tepi/tengah</div><div class="cpt"><button class="btn sec" data-auto="1">Otomatis</button><span class="cpz"><button class="btn sec" data-z="0.88">−</button><button class="btn sec" data-z="1.14">+</button></span></div><div class="cpf"><button class="btn sec" data-x="1">Batal</button><button class="btn" data-ok="1">Simpan</button></div></div>';
-      var c = eroot.querySelector('canvas');
+      eroot.innerHTML = '<div class="cpw"><div class="cph"><h3>Letak peta dan tabel</h3></div><div class="cps"><canvas></canvas></div><div class="cpn">Tap peta atau tabel untuk mengubahnya, lalu geser. Garis oranye = pas ke tepi/tengah</div><div class="cpt" hidden><button class="btn sec" data-auto="1">Otomatis</button><span class="cpz"><button class="btn sec" data-z="0.88">&minus;</button><button class="btn sec" data-z="1.14">+</button></span></div><div class="cpf"><button class="btn sec" data-x="1">Batal</button><button class="btn" data-ok="1">Simpan</button></div></div>';
+      var c = eroot.querySelector('canvas'), tb = eroot.querySelector('.cpt');
+      function box(x, rx, ry, rw, rh) {   // penanda kotak aktif: garis putus-putus + 4 gagang (hanya di layar, tidak tercetak)
+        x.save(); x.scale(KP, KP); x.strokeStyle = bad ? '#DC2626' : '#2563EB'; x.lineWidth = 3 / KP; x.setLineDash([10 / KP, 7 / KP]); x.strokeRect(rx, ry, rw, rh); x.setLineDash([]);
+        var g = 16 / KP; x.fillStyle = '#fff'; x.lineWidth = 3 / KP; [[rx, ry], [rx + rw, ry], [rx, ry + rh], [rx + rw, ry + rh]].forEach(function (q) { x.fillRect(q[0] - g / 2, q[1] - g / 2, g, g); x.strokeRect(q[0] - g / 2, q[1] - g / 2, g, g); }); x.restore();
+      }
       function paint() {
-        var x = c.getContext('2d'), dpr = c.width / SW; x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, SW, SH); x.drawImage(cv, 0, 0, SW, SH);
-        x.save(); x.scale(KP, KP); drawLeg(x, L.x, L.y, L.s, I.d, I.keys, I.hasR, I.grp, bad ? '#DC2626' : '#2563EB', 4); x.restore();
+        var x = c.getContext('2d'), dpr = c.width / SW; x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, SW, SH); x.drawImage(base, 0, 0, SW, SH);
+        x.drawImage(ml, (R.x - R0.x) * KP, (R.y - R0.y) * KP, SW, SH);
+        x.save(); x.scale(KP, KP); drawLeg(x, L.x, L.y, L.s, I.d, I.keys, I.hasR, I.grp); x.restore();
+        if (act === 'leg') box(x, L.x, L.y, I.d.w * L.s, I.d.h * L.s); else if (act === 'map') box(x, R.x, R.y, R.w, R.h);
         x.strokeStyle = '#F28C00'; x.lineWidth = 1.5; x.setLineDash([5, 4]); guides.forEach(function (g) { x.beginPath(); if (g[0] === 'x') { x.moveTo(g[1] * KP, 0); x.lineTo(g[1] * KP, SH); } else { x.moveTo(0, g[1] * KP); x.lineTo(SW, g[1] * KP); } x.stroke(); }); x.setLineDash([]);
+        tb.hidden = !act;
       }
       function layout() {
         if (!eroot) return; var st = eroot.querySelector('.cps'), r = st.getBoundingClientRect(), ar = m.W / m.H, w = r.width - 16, h = w / ar; if (h > r.height - 16) { h = r.height - 16; w = h * ar; }
         SW = Math.floor(w); SH = Math.floor(h); KP = SW / m.W; var dpr = window.devicePixelRatio || 1; c.style.width = SW + 'px'; c.style.height = SH + 'px'; c.width = SW * dpr; c.height = SH * dpr; paint();
       }
       function ptr(e) { var r = c.getBoundingClientRect(); return [(e.clientX - r.left) / KP, (e.clientY - r.top) / KP]; }
-      c.addEventListener('pointerdown', function (e) { var p = ptr(e); if (p[0] >= L.x && p[0] <= L.x + I.d.w * L.s && p[1] >= L.y && p[1] <= L.y + I.d.h * L.s) { drag = { dx: p[0] - L.x, dy: p[1] - L.y }; c.setPointerCapture(e.pointerId); } });
+      function inR(p, x, y, w, h) { return p[0] >= x && p[0] <= x + w && p[1] >= y && p[1] <= y + h; }
+      c.addEventListener('pointerdown', function (e) {
+        var p = ptr(e);
+        if (inR(p, L.x, L.y, I.d.w * L.s, I.d.h * L.s)) { act = 'leg'; drag = { dx: p[0] - L.x, dy: p[1] - L.y }; }
+        else if (inR(p, R.x, R.y, R.w, R.h)) { act = 'map'; drag = { dx: p[0] - R.x, dy: p[1] - R.y }; }
+        else { act = null; drag = null; }
+        if (drag) c.setPointerCapture(e.pointerId); paint();
+      });
       c.addEventListener('pointermove', function (e) {
-        if (!drag) return; var p = ptr(e), w = I.d.w * L.s, h = I.d.h * L.s, x = p[0] - drag.dx, y = p[1] - drag.dy, th = 14 / KP, mg = 14, g = [], i;
-        var tx = [[m.M + mg, m.M + mg], [m.M + m.aw - w - mg, m.M + m.aw - mg], [m.M + (m.aw - w) / 2, m.M + m.aw / 2]], ty = [[m.top + mg, m.top + mg], [m.top + m.ah - h - mg, m.top + m.ah - mg], [m.top + (m.ah - h) / 2, m.top + m.ah / 2]];
-        for (i = 0; i < 3; i++) if (Math.abs(x - tx[i][0]) < th) { x = tx[i][0]; g.push(['x', tx[i][1]]); break; }
-        for (i = 0; i < 3; i++) if (Math.abs(y - ty[i][0]) < th) { y = ty[i][0]; g.push(['y', ty[i][1]]); break; }
-        x = Math.max(m.M, Math.min(m.M + m.aw - w, x)); y = Math.max(m.top, Math.min(m.top + m.ah - h, y));
-        if (free(m, x, y, w, h)) { L.x = x; L.y = y; bad = false; guides = g; } else { bad = true; guides = []; }
+        if (!drag) return; var p = ptr(e), th = 14 / KP, mg = 14, g = [], i, w, h, x, y, tx, ty;
+        if (act === 'leg') {
+          w = I.d.w * L.s; h = I.d.h * L.s; x = p[0] - drag.dx; y = p[1] - drag.dy;
+          tx = [[m.M + mg, m.M + mg], [m.M + m.aw - w - mg, m.M + m.aw - mg], [m.M + (m.aw - w) / 2, m.M + m.aw / 2]]; ty = [[m.top + mg, m.top + mg], [m.top + m.ah - h - mg, m.top + m.ah - mg], [m.top + (m.ah - h) / 2, m.top + m.ah / 2]];
+          for (i = 0; i < 3; i++) if (Math.abs(x - tx[i][0]) < th) { x = tx[i][0]; g.push(['x', tx[i][1]]); break; }
+          for (i = 0; i < 3; i++) if (Math.abs(y - ty[i][0]) < th) { y = ty[i][0]; g.push(['y', ty[i][1]]); break; }
+          x = Math.max(m.M, Math.min(m.M + m.aw - w, x)); y = Math.max(m.top, Math.min(m.top + m.ah - h, y));
+          if (free(m, x, y, w, h)) { L.x = x; L.y = y; bad = false; guides = g; } else { bad = true; guides = []; }
+        } else {
+          w = R.w; h = R.h; x = p[0] - drag.dx; y = p[1] - drag.dy;
+          tx = [[m.M, m.M], [m.M + m.aw - w, m.M + m.aw], [m.M + (m.aw - w) / 2, m.M + m.aw / 2]]; ty = [[m.top, m.top], [m.top + m.ah - h, m.top + m.ah], [m.top + (m.ah - h) / 2, m.top + m.ah / 2]];
+          for (i = 0; i < 3; i++) if (Math.abs(x - tx[i][0]) < th) { x = tx[i][0]; g.push(['x', tx[i][1]]); break; }
+          for (i = 0; i < 3; i++) if (Math.abs(y - ty[i][0]) < th) { y = ty[i][0]; g.push(['y', ty[i][1]]); break; }
+          R.x = Math.max(m.M, Math.min(m.M + m.aw - w, x)); R.y = Math.max(m.top, Math.min(m.top + m.ah - h, y)); bad = false; guides = g;   // tidak melewati batas kertas
+        }
         paint();
       });
       function up() { drag = null; bad = false; guides = []; paint(); }
       c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+      function mapZoom(z2) {
+        var rt = R.x + R.w, bt = R.y + R.h; mpS = { z: z2, fx: (R.x - m.M) / m.aw, fy: (R.y - m.top) / m.ah };
+        ml = mapL(mpS); I = ml._m; m = I.m; R0 = Object.assign({}, I.R); R = { x: Math.max(m.M, Math.min(m.M + m.aw - I.R.w, rt - I.R.w)), y: Math.max(m.top, Math.min(m.top + m.ah - I.R.h, bt - I.R.h)), w: I.R.w, h: I.R.h, z: I.R.z, zmax: I.R.zmax };
+        if (!free(m, L.x, L.y, I.d.w * L.s, I.d.h * L.s)) L = place(m, I.d, null);
+      }
       eroot.addEventListener('click', function (e) {
         var b = e.target.closest && e.target.closest('button'); if (!b) return;
         if (b.getAttribute('data-z')) {
-          var s2 = Math.max(0.3, Math.min(3, L.s * +b.getAttribute('data-z')));
+          var f = +b.getAttribute('data-z');
+          if (act === 'map') { var z2 = Math.max(0.3, Math.min(R.zmax, R.z * (f > 1 ? 1 / 0.88 : 0.88))); if (z2 === R.z) { HP.toast(f > 1 ? 'Sudah sebesar kertas' : 'Sudah terkecil', 1200); return; } mapZoom(z2); paint(); return; }
+          var s2 = Math.max(0.3, Math.min(3, L.s * f));
           if (!free(m, L.x, L.y, I.d.w * s2, I.d.h * s2)) { HP.toast('Tidak ada ruang kosong untuk ukuran itu', 1500); return; } L.s = s2; paint(); return;
         }
-        if (b.getAttribute('data-auto')) { L = place(m, I.d, null); paint(); return; }
+        if (b.getAttribute('data-auto')) { if (act === 'map') { mpS = {}; ml = mapL(mpS); I = ml._m; m = I.m; R0 = Object.assign({}, I.R); R = Object.assign({}, I.R); if (!free(m, L.x, L.y, I.d.w * L.s, I.d.h * L.s)) L = place(m, I.d, null); } else L = place(m, I.d, null); paint(); return; }
         if (b.getAttribute('data-x')) { edClose(); return; }
-        if (b.getAttribute('data-ok')) { C.lay = { fx: (L.x - m.M) / m.aw, fy: (L.y - m.top) / m.ah, s: L.s }; lsSet('hz.tata2', C.lay); edClose(); HP.toast('Letak tabel disimpan', 1500); }
+        if (b.getAttribute('data-ok')) { C.mp = { z: R.z, fx: (R.x - m.M) / m.aw, fy: (R.y - m.top) / m.ah }; lsSet('hz.peta2', C.mp); C.lay = { fx: (L.x - m.M) / m.aw, fy: (L.y - m.top) / m.ah, s: L.s }; lsSet('hz.tata2', C.lay); edClose(); HP.toast('Letak peta dan tabel disimpan', 1500); }
       });
       eroot._rs = layout; window.addEventListener('resize', layout); setTimeout(layout, 30);
     }, 40);
@@ -447,7 +493,7 @@
     kop: kopOpen,
     open: function () {
       if (root) close(); var KP = lsGet('hz.kop', {}), n = new Date(), a = new Date(n.getFullYear(), n.getMonth(), 1), z = new Date(n.getFullYear(), n.getMonth() + 1, 0);
-      C = { rcn: true, krj: true, st: [true, true, true, true, true], from: ymd(a), to: ymd(z), gabung: false, warna: 'tahap', mekSendiri: true, filter: true, fit: false, ori: 'p', nomor: false, judul: KP.judul || '', div: KP.div || '', pw: KP.pw || '', fs: KP.fs || 12, kem: lsGet('hz.kem', {}), ov: {}, fn: '', lay: lsGet('hz.tata2', null) };
+      C = { rcn: true, krj: true, st: [true, true, true, true, true], from: ymd(a), to: ymd(z), gabung: false, warna: 'tahap', mekSendiri: true, filter: true, fit: false, ori: 'p', paper: 'a4', mp: lsGet('hz.peta2', null), nomor: false, judul: KP.judul || '', div: KP.div || '', pw: KP.pw || '', fs: KP.fs || 12, kem: lsGet('hz.kem', {}), ov: {}, fn: '', lay: lsGet('hz.tata2', null) };
       root = document.createElement('div'); root.className = 'cfm bpf inp cet'; root.setAttribute('data-bk', 'cetak'); document.body.appendChild(root);
       root.addEventListener('click', onClick); root.addEventListener('change', onChange); render();
     },
