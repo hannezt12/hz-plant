@@ -16,7 +16,7 @@
     if (editing) h += '<div class="chip"><b>' + esc(HP.D.nb(editing.blok)) + '</b></div>';
     else {
       h += '<div class="bl"><label>Blok<input id="iBl" placeholder="Ketik nomor blok" autocomplete="off" autocapitalize="characters"></label><div id="iSg"></div><button class="btn sec" data-pick="1">Pilih di peta</button>';
-      F.blok.forEach(function (n, i) { h += '<div class="chip"><b>' + esc(HP.D.nb(n)) + '</b><span class="muted" style="flex:1;padding-left:8px">' + esc(D.stText(n)) + '</span><button class="x" data-bx="' + i + '" aria-label="Hapus">' + HP.ic('close') + '</button></div>'; });
+      F.blok.forEach(function (n, i) { h += '<div class="chip"><b>' + esc(HP.D.nb(n)) + '</b><span class="muted" style="flex:1;padding-left:0.5rem">' + esc(D.stText(n)) + '</span><button class="x" data-bx="' + i + '" aria-label="Hapus">' + HP.ic('close') + '</button></div>'; });
       h += '<div class="muted">' + F.blok.length + ' blok dipilih</div></div>';
     }
     return '<div class="ph">' + ttl + '</div><div class="pb">' + h + '</div><div class="pf">' + (editing ? '<div class="g3f"><button class="btn sec" data-close="1">Batal</button><button class="btn dng" data-del="1">Hapus</button><button class="btn" data-save="1">Simpan</button></div>' : '<div class="g2"><button class="btn sec" data-close="1">Batal</button><button class="btn" data-save="1">Simpan</button></div>') + '</div>';

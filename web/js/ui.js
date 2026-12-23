@@ -38,7 +38,7 @@
   // keyboard: panel naik setinggi keyboard; kolom aktif digulir DI DALAM panel saja (bukan scrollIntoView: itu menggeser seluruh halaman)
   var vv = window.visualViewport, kbT = 0;
   function reveal(el) {
-    var pn = el.closest && el.closest('.pb, .lst, #sheet, .cfm>div'); if (!pn) return;
+    var pn = el.closest && el.closest('.cmf, .pkl, .pb, .lst, #sheet, .cfm>div'); if (!pn) return;
     var r = el.getBoundingClientRect(), q = pn.getBoundingClientRect();
     if (el.id === 'iBl') { pn.scrollTop += r.top - q.top - 8; return; } // kolom blok: ke atas agar daftar saran terlihat
     if (r.bottom > q.bottom - 16) pn.scrollTop += r.bottom - (q.bottom - 16);
@@ -52,7 +52,9 @@
   }
   if (vv) vv.addEventListener('resize', function () { clearTimeout(kbT); kbT = setTimeout(kb, 80); });
   window.addEventListener('scroll', noScroll, true);
-  document.addEventListener('focusin', function (e) { if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) setTimeout(function () { kb(); reveal(e.target); }, 350); });
+  // keyboard naik pelan / lambat di sebagian ponsel: ukur ulang beberapa kali, lalu pastikan kolom aktif terlihat
+  document.addEventListener('focusin', function (e) { var t = e.target; if (!/INPUT|SELECT|TEXTAREA/.test(t.tagName)) return; [120, 350, 700, 1200].forEach(function (ms) { setTimeout(function () { if (document.activeElement !== t) return; kb(); reveal(t); }, ms); }); });
+  window.addEventListener('resize', function () { clearTimeout(kbT); kbT = setTimeout(kb, 80); });
 
   // dialog: judul (kode + jalur), isi html, tombol -> Promise(nilai)
   HP.dlg = function (title, kode, path, html, btns) {

@@ -137,8 +137,8 @@
     function fill() {
       var m = pkItems(key, document.getElementById('pkQ').value), h = '';
       if (t.value) h += '<button class="pkc" data-pn="-1">Kosongkan pilihan</button>';
-      if (!pkItems(key, '').length && !document.getElementById('pkQ').value) h += '<div class="muted" style="padding:12px">' + (key === 'sub' ? 'Vendor ini belum punya sub vendor. Isi di Menu \u203A Daftar pilihan \u203A Mandor / Vendor.' : 'Daftar kosong. Isi dulu di Menu \u203A Daftar pilihan.') + '</div>';
-      else if (!m.length) h += '<div class="muted" style="padding:12px">Tidak ada yang cocok.</div>';
+      if (!pkItems(key, '').length && !document.getElementById('pkQ').value) h += '<div class="muted" style="padding:0.75rem">' + (key === 'sub' ? 'Vendor ini belum punya sub vendor. Isi di Menu \u203A Daftar pilihan \u203A Mandor / Vendor.' : 'Daftar kosong. Isi dulu di Menu \u203A Daftar pilihan.') + '</div>';
+      else if (!m.length) h += '<div class="muted" style="padding:0.75rem">Tidak ada yang cocok.</div>';
       m.forEach(function (x, n) { h += '<button data-pn="' + n + '"><b>' + esc(x[0]) + '</b>' + (x[1] ? '<span>' + esc(x[1]) + '</span>' : '') + '</button>'; });
       var l = pkBox.querySelector('.pkl'); l.innerHTML = h; l._m = m;
     }

@@ -203,8 +203,8 @@
       var ks = Object.keys(ids); if (!ks.length) h += '<div class="muted">Tidak ada penanda (data lama).</div>';
       ks.forEach(function (k) { var o = ids[k]; h += '<div class="skv">' + dot(o.t.st) + '<b>' + esc(o.s.n) + '</b> · NIP ' + esc(o.s.p) + '<br>ID ponsel ' + esc(o.s.i) + ' · ' + esc(TXT[o.t.st]) + (o.t.st === 'diff' && o.t.prev.length ? '<br><small>ID sebelumnya: ' + esc(o.t.prev.join(', ')) + '</small>' : '') + '<br>Dibuat ' + o.c + ' · diperbarui ' + o.u + ' · tanda tangan sah ' + o.ok + (o.bad ? ' · <span class="rd">tidak sah ' + o.bad + '</span>' : '') + '</div>'; });
       if (noMark) h += '<div class="muted">' + noMark + ' pekerjaan tanpa penanda (data lama).</div>';
-      if (f.type === 'full' && f.extra) h += '<button class="btn sec" data-rf="1" style="margin-top:10px">Pulihkan pengaturan dan identitas</button>';
-      if (t.st === 'new' || t.st === 'diff') h += '<button class="btn pri" data-ok="1" style="margin-top:10px">' + (t.st === 'diff' ? 'Terima ID baru' : 'Percayai pengirim') + '</button>';
+      if (f.type === 'full' && f.extra) h += '<button class="btn sec" data-rf="1" style="margin-top:0.625rem">Pulihkan pengaturan dan identitas</button>';
+      if (t.st === 'new' || t.st === 'diff') h += '<button class="btn pri" data-ok="1" style="margin-top:0.625rem">' + (t.st === 'diff' ? 'Terima ID baru' : 'Percayai pengirim') + '</button>';
       sroot.querySelector('.pb').innerHTML = h;
     });
   }
@@ -217,7 +217,7 @@
   var openI = -1;
   function listDraw() {
     if (!root) return; var pb = root.querySelector('.pb'), sc = pb.scrollTop, h = '';
-    if (!inbox.length) h = '<div class="muted" style="padding:12px">Belum ada berkas. Ketuk berkas .hanz di WhatsApp lalu pilih HZ Plant, atau tekan "Buka berkas".</div>';
+    if (!inbox.length) h = '<div class="muted" style="padding:0.75rem">Belum ada berkas. Ketuk berkas .hanz di WhatsApp lalu pilih HZ Plant, atau tekan "Buka berkas".</div>';
     Promise.all(inbox.map(function (f) { return ID.trust(f.from); })).then(function (ts) {
       inbox.forEach(function (f, i) {
         f.st = ts[i].st;

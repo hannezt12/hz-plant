@@ -15,6 +15,7 @@ import java.io.InputStream;
 
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.getcapacitor.BridgeActivity;
@@ -95,7 +96,11 @@ public class MainActivity extends BridgeActivity {
             Window w = getWindow();
             w.setStatusBarColor(Color.BLACK);
             w.setNavigationBarColor(Color.BLACK);
-            if (android.os.Build.VERSION.SDK_INT >= 30) w.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                w.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
+                // Android 11-14: tanpa ini data tinggi keyboard tidak sampai ke app (Android 15+ sudah otomatis)
+                WindowCompat.setDecorFitsSystemWindows(w, false);
+            }
             View root = findViewById(android.R.id.content);
             ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
                 Insets b = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());

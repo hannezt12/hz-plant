@@ -63,7 +63,7 @@
     var F = D.FLD[k];
     function draw(keep) {
       var o = d.querySelector('.pb'), sc = o ? o.scrollTop : 0, arr = D.lists[k], h = '<div class="ph">' + HP.ttl('b', LBL[k], 'MNU.LST.' + KODE[k], 'Menu \u203A Daftar pilihan \u203A ' + LBL[k]).replace('<b ', '<h3 ').replace('</b>', '</h3>') + '</div><div class="pb"><div class="lst">';
-      if (!arr.length) h += '<div class="muted" style="padding:10px">Belum ada isi. Tekan "+ Tambah baru".</div>';
+      if (!arr.length) h += '<div class="muted" style="padding:0.625rem">Belum ada isi. Tekan "+ Tambah baru".</div>';
       arr.forEach(function (it, i) { h += '<div class="li"><button class="nm" data-r="' + i + '">' + (k === 'ekstra' ? '<i class="ekd" style="background:' + esc(it.warna) + '"></i>' : '') + esc(itemText(k, it)) + '</button><button class="x" data-x="' + i + '" aria-label="Hapus">' + HP.ic('close') + '</button></div>'; });
       h += '</div></div><div class="pf"><button class="btn pri" id="liNew">+ Tambah baru</button><div class="g2"><button class="btn sec" data-c="1">Batal</button><button class="btn" data-ok="1">Simpan</button></div></div>';
       d.innerHTML = '<div>' + h + '</div>'; d.querySelector('.pb').scrollTop = keep ? 1e6 : sc;

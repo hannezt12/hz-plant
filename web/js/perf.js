@@ -97,7 +97,7 @@
     var C = compute(), h = '', pb = root.querySelector('.pb'), sc = pb.scrollTop;
     h += '<div class="pfc"><label>Dari<input type="date" data-f="from" value="' + esc(C.from) + '"></label><label>Sampai<input type="date" data-f="to" value="' + esc(C.to) + '"></label></div>';
     h += '<div class="pfc"><label>Pengawas<select data-f="pg"><option value="">Semua</option>' + C.pg.map(function (n) { return '<option' + (n === S.pg ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select></label><button class="btn sec" data-reset="1">Siklus ini</button></div>';
-    if (!C.rows.length) h += '<div class="muted" style="padding:10px">Belum ada catatan Post 1-3 manual yang lengkap (vendor, Tenaga, tingkat) di rentang ini.</div>';
+    if (!C.rows.length) h += '<div class="muted" style="padding:0.625rem">Belum ada catatan Post 1-3 manual yang lengkap (vendor, Tenaga, tingkat) di rentang ini.</div>';
     h += chartHtml(C.rows);
     C.rows.forEach(function (row) {
       var key = row.v + '|' + row.s, o = !!op[key], a = row.all;

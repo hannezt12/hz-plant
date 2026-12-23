@@ -432,6 +432,7 @@
       $('bDate').onclick = function () { HP.kalender.open(); }; })();
     function acc(btn, box, arr) { $(btn).onclick = function () { var o = $(box).hidden; $(box).hidden = !o; $(arr).innerHTML = HP.ic(o ? 'expand' : 'chev'); }; }
     acc('mLst', 'lstBox', 'mLstA'); acc('mTpl', 'tplBox', 'mTplA'); acc('gSet', 'boxSet', 'gSetA'); acc('gDat', 'boxDat', 'gDatA');
+    $('mFs').onclick = function () { var o = $('fsBox').hidden; $('fsBox').hidden = !o; $('mFsA').innerHTML = HP.ic(o ? 'expand' : 'chev'); if (o) HP.fs.bind($('fsBox')); };
     HP.dur.bind($('durBox')); $('mDur').onclick = function () { var o = $('durBox').hidden; $('durBox').hidden = !o; $('mDurA').innerHTML = HP.ic(o ? 'expand' : 'chev'); if (o) HP.dur.bind($('durBox')); };
     HP.tag($('drawer').querySelector('h1'), 'MNU', 'Menu'); HP.tag($('busyT'), 'PRG', 'Proses'); HP.tag($('bgT'), 'PRG.LAT', 'Proses latar');
     $('mPdf').onclick = function () { var o = $('acc').hidden; $('acc').hidden = !o; $('mPdfA').innerHTML = HP.ic(o ? 'expand' : 'chev'); if (o) accInfo(); };

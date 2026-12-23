@@ -34,7 +34,7 @@
   // blok terpilih yang tidak ada di daftar "waktunya survei" (dari ketik / peta)
   function extraHtml() {
     var due = {}; dueList().forEach(function (x) { due[x.n] = 1; }); var h = '';
-    F.blok.forEach(function (n, i) { if (due[n]) return; var k = katOf(n); h += '<div class="chip"><b>' + esc(D.nb(n)) + '</b><span class="muted" style="flex:1;padding-left:8px">' + (k ? D.katName(k) : 'belum Post 1-3') + '</span><button class="x" data-bx="' + i + '" aria-label="Hapus">' + HP.ic('close') + '</button></div>'; });
+    F.blok.forEach(function (n, i) { if (due[n]) return; var k = katOf(n); h += '<div class="chip"><b>' + esc(D.nb(n)) + '</b><span class="muted" style="flex:1;padding-left:0.5rem">' + (k ? D.katName(k) : 'belum Post 1-3') + '</span><button class="x" data-bx="' + i + '" aria-label="Hapus">' + HP.ic('close') + '</button></div>'; });
     return h;
   }
   function cntTxt() { return F.blok.length + ' blok dipilih. Survei dicatat pada tahap Post terakhir tiap blok.'; }
@@ -45,7 +45,7 @@
     h += '<div class="g2"><label>Tanggal survei<input type="date" data-f="tgl" value="' + esc(F.tgl) + '"></label>' + '<span></span></div>';
     if (u) h += '<div class="g2"><label>Ulang (%), 0,01-99,99<input id="sPct" type="text" inputmode="decimal" data-f="pct" value="' + esc(f2(F.pct)) + '"></label><label>Ulang (ha)<input id="sHa" type="text" inputmode="decimal" ' + (area() ? '' : 'disabled ') + 'value="' + (area() ? esc(f2(+F.pct / 100 * area())) : '') + '"></label></div>' + (F.blok.length > 1 ? '<div class="muted">Banyak blok: persentase berlaku sama untuk tiap blok.</div>' : '');
     if (u) h += '<label>Penyebab' + sebabSel() + '</label>';
-    if (editing) h += '<div class="chip"><b>' + esc(editing.blok) + '</b><span class="muted" style="flex:1;padding-left:8px">' + esc(D.katName(editing.kat)) + '</span></div>';
+    if (editing) h += '<div class="chip"><b>' + esc(editing.blok) + '</b><span class="muted" style="flex:1;padding-left:0.5rem">' + esc(D.katName(editing.kat)) + '</span></div>';
     else {
       h += '<div class="bl"><div class="srow"><label>Ketik no blok<input id="iBl" placeholder="Ketik nomor blok" autocomplete="off" autocapitalize="characters" value="' + esc(sq) + '"></label><button class="btn sec" data-pick="1">Pilih di peta</button><button class="btn sec sck" data-all="1" aria-label="Pilih semua atau kosongkan">' + HP.ic('check', 24) + '</button></div><div id="iSg"></div><div id="svD">' + dueHtml() + '</div><div id="svX">' + extraHtml() + '</div>';
       h += '<div class="muted" id="svC">' + cntTxt() + '</div></div>';

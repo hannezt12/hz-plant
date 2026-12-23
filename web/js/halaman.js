@@ -27,7 +27,7 @@
         var d = new Date(e.t), k = d.getFullYear() + '-' + two(d.getMonth() + 1); (by[k] = by[k] || []).push(e);
       });
       ks = Object.keys(by).sort().reverse();
-      if (!ks.length) h = '<div class="muted" style="padding:10px">' + (q ? 'Tidak ada log untuk blok itu.' : 'Belum ada log.') + '</div>';
+      if (!ks.length) h = '<div class="muted" style="padding:0.625rem">' + (q ? 'Tidak ada log untuk blok itu.' : 'Belum ada log.') + '</div>';
       ks.forEach(function (k, i) {
         var o = q ? true : (k in open ? open[k] : i === 0);
         h += '<button class="m lgm" data-k="' + k + '"><span>' + esc(D.ymName(k)) + ' <small>(' + by[k].length + ')</small></span><span>' + HP.ic(o ? 'expand' : 'chev') + '</span></button>';
@@ -64,7 +64,7 @@
     var r = D.orphans(HP.blocks().map(function (b) { return b.name; }));
     var pb = shell('Riwayat tanpa blok', 'HIL', 'Menu \u203A Riwayat tanpa blok');
     var h = '<div class="muted">Catatan yang bloknya sudah tidak ada di data. Ketuk catatan untuk membukanya. Pindahkan ke blok yang benar dengan tombol Pindah; catatan ikut ke blok itu. Riwayat tidak pernah dihapus otomatis.</div>', last = '', byN = {};
-    if (!r.length) h += '<div class="muted" style="padding:10px">Tidak ada.</div>';
+    if (!r.length) h += '<div class="muted" style="padding:0.625rem">Tidak ada.</div>';
     r.forEach(function (x) { (byN[x.b.name] = byN[x.b.name] || []).push(x); });
     Object.keys(byN).forEach(function (n) {
       h += '<div class="gh">' + esc(HP.D.nb(n)) + ' <small>(' + byN[n].length + ' catatan)</small></div><button class="btn sec lmv" data-ma="' + esc(n) + '">Pindah semua riwayat ' + esc(n) + ' ke blok lain</button>';
